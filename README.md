@@ -57,8 +57,8 @@ WHERE Email IN (
 
 ## Requirements
 
-- macOS 14 or later  
-- Xcode 15 or later  
+- macOS 26 or later  
+- Xcode 26 or later  
 - Swift 5.9+
 
 ## Roadmap
