@@ -1,0 +1,9 @@
+{
+  "id" : "7bb57bdf-e5e2-41f7-9903-0178fd862402",
+  "targets" : [
+    {
+      "id" : "362346ED-79EA-4D47-AF78-18FCC584395C",
+      "name" : "SOQLFormatter"
+    }
+  ]
+}
