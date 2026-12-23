@@ -21,6 +21,7 @@ struct ContentView: View {
     @State private var newQueryName = ""
     @State private var variableInput = ""
     @State private var formattedQuery = ""
+    @State private var errorMessage: String?
     @State private var showDeleteConfirmation = false
     @State private var showCopiedAlert = false
     
@@ -117,11 +118,17 @@ struct ContentView: View {
             HStack {
                 Spacer()
                 Button("Format SOQL") {
-                    formattedQuery = formatVariablesIntoSOQL(template: currentQuery, values: variableInput)
+                    formatQuery()
                 }
                 Spacer()
             }
             .padding(.horizontal)
+            
+            if let errorMessage {
+                Text(errorMessage)
+                    .foregroundStyle(.red)
+                    .padding(.horizontal)
+            }
             
             // Formatted query output
             Text("Formatted Query:")
@@ -176,33 +183,15 @@ struct ContentView: View {
         }
     }
     
-    // MARK: - Formatting logic
-    func formatVariablesIntoSOQL(template: String, values: String) -> String {
-        let cleaned = values
-            .replacingOccurrences(of: "\r\n", with: ",")
-            .replacingOccurrences(of: "\r", with: ",")
-            .replacingOccurrences(of: "\n", with: ",")
-            .replacingOccurrences(of: " ", with: "")
-        
-        let parts = cleaned
-            .split(separator: ",")
-            .filter { !$0.isEmpty }
-            .map { "'\($0)'" }
-        
-        let grouped = parts.enumerated().map { index, value in
-            index % 10 == 9 ? "\(value),\n" : "\(value), "
-        }.joined()
-        
-        let finalList = grouped.trimmingCharacters(in: CharacterSet(charactersIn: ", \n"))
-        
-        if template.contains("{variable}") {
-            return template.replacingOccurrences(of: "{variable}", with: finalList)
-        }
-        
-        if template.range(of: "WHERE", options: .caseInsensitive) != nil {
-            return template + " AND Id IN (\(finalList))"
-        } else {
-            return template + " WHERE Id IN (\(finalList))"
+    // MARK: - Formatting
+    func formatQuery() {
+        do {
+            formattedQuery = try QueryBuilder.build(template: currentQuery, input: variableInput)
+            errorMessage = nil
+        } catch {
+            // Clear the old result so it can't be copied by mistake.
+            formattedQuery = ""
+            errorMessage = error.localizedDescription
         }
     }
     
