@@ -80,11 +80,16 @@ struct ContentView: View {
             // Pick up changes from other devices while the app is open.
             while !Task.isCancelled {
                 library.sync()
+                schema.sync(onlyIfChanged: true)
                 try? await Task.sleep(for: .seconds(30))
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             library.sync()
+            schema.sync()
+        }
+        .onChange(of: library.syncFolder, initial: true) {
+            schema.setSyncFolder(library.syncFolder)
         }
         .sheet(isPresented: $isCreatingFromObject) {
             NewObjectQueryView(schema: schema, orgName: currentOrg?.name) { name, template, org in

@@ -6,7 +6,7 @@
 import Foundation
 
 /// The contents of the sync file.
-nonisolated struct SyncDocument: Codable, Equatable {
+nonisolated struct SyncDocument: SyncableDocument {
     /// Version 2 added folders and version 3 added orgs. Earlier builds refuse the file
     /// instead of dropping them.
     static let currentVersion = 3
@@ -77,29 +77,12 @@ nonisolated enum QuerySync {
         return result
     }
 
-    /// Reads the sync file, merges it with `local`, writes back any difference and returns the result.
-    /// Can wait on a cloud download, so call it off the main thread.
+    /// Merges `local` with the sync file and returns the result. Call it off the main thread.
     static func exchange(_ local: SyncDocument, in folder: URL, isFirstSync: Bool) throws -> SyncDocument {
-        let hasAccess = folder.startAccessingSecurityScopedResource()
-        defer {
-            if hasAccess {
-                folder.stopAccessingSecurityScopedResource()
-            }
+        try SyncFile.exchange(local, named: fileName, in: folder) { remote in
+            // Starting from the file's order means an unchanged file is never rewritten.
+            merge(remote, isFirstSync ? removingCopies(from: local, of: remote) : local)
         }
-
-        let file = folder.appendingPathComponent(fileName)
-        var coordinationError: NSError?
-        var outcome: Result<SyncDocument, Error>?
-        NSFileCoordinator().coordinate(writingItemAt: file, options: .forMerging, error: &coordinationError) { url in
-            outcome = Result { try mergeFile(at: url, with: local, isFirstSync: isFirstSync) }
-        }
-        if let coordinationError {
-            throw coordinationError
-        }
-        guard let outcome else {
-            throw CocoaError(.fileReadUnknown)
-        }
-        return try outcome.get()
     }
 
     // MARK: - Helpers
@@ -107,49 +90,6 @@ nonisolated enum QuerySync {
     /// Ignores spacing, because earlier versions wrote the starter queries on one line.
     private static func isSameQuery(_ first: String, _ second: String) -> Bool {
         first.split(whereSeparator: \.isWhitespace) == second.split(whereSeparator: \.isWhitespace)
-    }
-
-    private static func mergeFile(at url: URL, with local: SyncDocument, isFirstSync: Bool) throws -> SyncDocument {
-        guard let remote = try read(url) else {
-            try write(local, to: url)
-            return local
-        }
-        let additions = isFirstSync ? removingCopies(from: local, of: remote) : local
-        // Starting from the file's order means an unchanged file is never rewritten.
-        let merged = merge(remote, additions)
-        if merged != remote {
-            try write(merged, to: url)
-        }
-        return merged
-    }
-
-    /// Returns nil only when the file doesn't exist. An unreadable file throws, so it's never overwritten.
-    private static func read(_ url: URL) throws -> SyncDocument? {
-        let data: Data
-        do {
-            data = try Data(contentsOf: url)
-        } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
-            return nil
-        }
-        struct Header: Decodable {
-            let version: Int
-        }
-        guard let header = try? JSONDecoder().decode(Header.self, from: data) else {
-            throw QuerySyncError.unreadableFile
-        }
-        guard header.version <= SyncDocument.currentVersion else {
-            throw QuerySyncError.newerVersion
-        }
-        guard let document = try? JSONDecoder().decode(SyncDocument.self, from: data) else {
-            throw QuerySyncError.unreadableFile
-        }
-        return document
-    }
-
-    private static func write(_ document: SyncDocument, to url: URL) throws {
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        try encoder.encode(document).write(to: url, options: .atomic)
     }
 
     private static func modifiedDate(_ query: SavedQuery) -> Date {

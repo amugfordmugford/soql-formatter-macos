@@ -274,12 +274,16 @@ struct SchemaSettingsSection: View {
                 Label(message, systemImage: "exclamationmark.triangle")
                     .foregroundStyle(.red)
             }
+            if let error = schema.syncError {
+                Label("Field names aren't syncing. \(error)", systemImage: "exclamationmark.triangle")
+                    .foregroundStyle(.red)
+            }
             Button("Import Folder…") { chooseSchemaFolder(for: schema) }
                 .disabled(schema.isImporting)
         } header: {
             Text("Salesforce Field Names")
         } footer: {
-            Text("Import a folder made by scripts/export-fields.sh. Field names stay on this Mac.")
+            Text("Import a folder made by scripts/export-fields.sh. If sync is on, importing or removing an org here does the same on your other Macs.")
                 .foregroundStyle(.secondary)
         }
     }

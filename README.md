@@ -44,7 +44,7 @@ WHERE Name IN ('Mary Smith', 'Pat O\'Brien')
 - **Length warning:** you're told when a query is over Salesforce's limit of 100,000 characters.
 - **Salesforce field names:** import objects from the Salesforce CLI to pick fields from a list, catch misspelled ones and leave numbers and dates unquoted.
 - **Saved queries:** templates save automatically, and you can group them into folders.
-- **Sync between Macs:** keep saved queries in a folder in iCloud Drive, Dropbox or OneDrive.
+- **Sync between Macs:** keep saved queries and imported field names in a folder in iCloud Drive, Dropbox or OneDrive.
 
 ## Using the app
 
@@ -82,7 +82,7 @@ Choose the object in the **From** menu to see its fields. Click a field to add i
 
 If the same query is changed on two Macs, the newest change wins. Use the same version of the app on each Mac.
 
-Only query names, templates, folder names and org names are synced. Imported field names stay on each Mac. The values you paste are never saved or synced, but anything you type directly into a template is.
+Saved queries sync with their names, folders and orgs. Imported Salesforce object and field names sync too, in `SOQL Formatter Fields.json`, so you only need to import them on one Mac. The values you paste are never saved or synced, but anything you type directly into a template is.
 
 ## Build and run
 

@@ -39,15 +39,18 @@ struct SyncSettingsView: View {
                 HStack {
                     Button(library.syncFolder == nil ? "Choose Folder…" : "Change Folder…", action: chooseFolder)
                     if library.syncFolder != nil {
-                        Button("Sync Now") { library.sync() }
+                        Button("Sync Now") {
+                            library.sync()
+                            schema.sync()
+                        }
                         Spacer()
                         Button("Stop Syncing") { library.stopSyncing() }
                     }
                 }
             } header: {
-                Text("Sync Saved Queries")
+                Text("Sync")
             } footer: {
-                Text("Choose the same iCloud Drive, Dropbox or OneDrive folder on each Mac. Only query names and templates are synced, never the values you paste.")
+                Text("Choose the same iCloud Drive, Dropbox or OneDrive folder on each Mac. Saved queries and imported field names are synced, never the values you paste.")
                     .foregroundStyle(.secondary)
             }
             SchemaSettingsSection(schema: schema)

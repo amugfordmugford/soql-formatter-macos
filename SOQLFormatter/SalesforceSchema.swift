@@ -31,6 +31,8 @@ nonisolated struct SchemaObject: Codable, Equatable, Identifiable {
     let name: String
     let label: String
     let fields: [SchemaField]
+    /// When this object was imported. The newest import wins when Macs sync.
+    var imported: Date?
 
     var id: String { name }
 
