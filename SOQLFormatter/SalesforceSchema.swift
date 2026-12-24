@@ -63,6 +63,22 @@ nonisolated struct SchemaOrg: Codable, Equatable, Identifiable {
     }
 }
 
+extension SchemaOrg {
+    /// The org to use for a query. Returns nil when the query's own org isn't imported on this Mac,
+    /// because checking it against another org would give misleading warnings.
+    nonisolated static func resolve(for query: SavedQuery, in orgs: [SchemaOrg], preferred: String?) -> SchemaOrg? {
+        if let name = query.org {
+            return orgs.first { $0.name == name }
+        }
+        // No org chosen yet, so prefer one that has the query's object.
+        let standard = orgs.first { $0.name == preferred } ?? orgs.first
+        guard let objectName = SOQLTemplate(query.query).objectName, standard?.object(objectName) == nil else {
+            return standard
+        }
+        return orgs.first { $0.object(objectName) != nil } ?? standard
+    }
+}
+
 nonisolated enum SchemaImportError: LocalizedError, Equatable {
     case commandFailed(String)
     case notAnExport

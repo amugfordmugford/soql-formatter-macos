@@ -7,8 +7,9 @@ import Foundation
 
 /// The contents of the sync file.
 nonisolated struct SyncDocument: Codable, Equatable {
-    /// Version 2 added folders. Earlier builds refuse the file instead of dropping them.
-    static let currentVersion = 2
+    /// Version 2 added folders and version 3 added orgs. Earlier builds refuse the file
+    /// instead of dropping them.
+    static let currentVersion = 3
 
     var version = SyncDocument.currentVersion
     var queries: [SavedQuery] = []

@@ -72,11 +72,12 @@ final class QuerySyncTests: XCTestCase {
         XCTAssertEqual(joined.queries.count, 1)
     }
 
-    func testFolderReachesOtherDevice() throws {
+    func testFolderAndOrgReachOtherDevice() throws {
         let id = UUID()
         let before = query("A", id: id, at: 1)
         var moved = query("A", id: id, at: 2)
         moved.folder = "Donors"
+        moved.org = "FoundationProd"
         _ = try QuerySync.exchange(SyncDocument(queries: [moved]), in: folder, isFirstSync: true)
         let other = try QuerySync.exchange(SyncDocument(queries: [before]), in: folder, isFirstSync: false)
         XCTAssertEqual(other.queries, [moved])

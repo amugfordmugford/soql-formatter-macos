@@ -58,7 +58,7 @@ struct ContentView: View {
                     }
                 }
                 .inspector(isPresented: $showsFields) {
-                    FieldsPanel(schema: schema, template: template) {
+                    FieldsPanel(schema: schema, org: currentOrg, orgName: orgName, template: template) {
                         isCreatingFromObject = true
                     }
                     .inspectorColumnWidth(min: 220, ideal: 260, max: 400)
@@ -87,9 +87,9 @@ struct ContentView: View {
             library.sync()
         }
         .sheet(isPresented: $isCreatingFromObject) {
-            NewObjectQueryView(schema: schema) { name, template in
+            NewObjectQueryView(schema: schema, orgName: currentOrg?.name) { name, template, org in
                 let folder = selectedQuery?.folder
-                selectedID = library.add(named: name, template: template, in: folder)
+                selectedID = library.add(named: name, template: template, in: folder, org: org)
                 expand(folder)
             }
         }
@@ -263,7 +263,7 @@ struct ContentView: View {
     /// Warnings only. The query can still be copied, in case the check is wrong.
     private func templateProblems() -> [SOQLProblem] {
         let parsed = SOQLTemplate(template.wrappedValue)
-        return SOQLChecker.problems(in: parsed) + parsed.fieldProblems(in: schema.selectedOrg)
+        return SOQLChecker.problems(in: parsed) + parsed.fieldProblems(in: currentOrg)
     }
 
     private var valuesPane: some View {
@@ -361,7 +361,7 @@ struct ContentView: View {
     private func makeOutput() -> Output {
         guard let selectedQuery else { return Output() }
         do {
-            let style = SOQLTemplate(selectedQuery.query).valueStyle(in: schema.selectedOrg)
+            let style = SOQLTemplate(selectedQuery.query).valueStyle(in: currentOrg)
             return Output(built: try QueryBuilder.build(template: selectedQuery.query, input: input, style: style))
         } catch {
             return Output(message: error.localizedDescription)
@@ -402,6 +402,24 @@ struct ContentView: View {
         queries.first { $0.id == selectedID }
     }
 
+    private var currentOrg: SchemaOrg? {
+        guard let selectedQuery else { return schema.orgs.first }
+        return schema.org(for: selectedQuery)
+    }
+
+    /// Choosing an org saves it with the selected query only.
+    private var orgName: Binding<String> {
+        let id = selectedID
+        return Binding(
+            get: { selectedQuery?.org ?? currentOrg?.name ?? "" },
+            set: { newValue in
+                if let id {
+                    library.setOrg(newValue, for: id)
+                }
+            }
+        )
+    }
+
     /// Edits go straight into the selected query, which is then autosaved.
     private var template: Binding<String> {
         let id = selectedID
@@ -425,7 +443,7 @@ struct ContentView: View {
     }
 
     private func addQuery(in folder: String?) {
-        let id = library.add(in: folder)
+        let id = library.add(in: folder, org: selectedQuery?.org ?? currentOrg?.name)
         expand(folder)
         selectedID = id
         startRenaming(id)

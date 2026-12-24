@@ -113,6 +113,23 @@ final class SOQLTemplateTests: XCTestCase {
         )
     }
 
+    func testEachQueryUsesItsOwnOrg() {
+        let other = SchemaOrg(
+            name: "Other",
+            objects: [SchemaObject(name: "Gift", label: "Gift", fields: []), SchemaObject(name: "Contact", label: "Contact", fields: [])],
+            imported: Date()
+        )
+        func resolved(_ text: String, org name: String? = nil) -> String? {
+            let query = SavedQuery(id: UUID(), name: "", query: text, org: name)
+            return SchemaOrg.resolve(for: query, in: [org, other], preferred: "Test")?.name
+        }
+        XCTAssertEqual(resolved("SELECT Id FROM Contact", org: "Other"), "Other")
+        XCTAssertNil(resolved("SELECT Id FROM Contact", org: "Missing"))
+        XCTAssertEqual(resolved("SELECT Id FROM Contact"), "Test")
+        XCTAssertEqual(resolved("SELECT Id FROM Gift"), "Other")
+        XCTAssertEqual(resolved("SELECT Id FROM Unknown"), "Test")
+    }
+
     func testImportsCommandOutput() throws {
         let json = #"{"status":0,"result":{"name":"Contact","label":"Contact","custom":false,"fields":[{"name":"AccountId","label":"Account ID","type":"reference","filterable":true,"relationshipName":"Account","referenceTo":["Account"]},{"name":"Id","label":"Contact ID","type":"id","filterable":true,"relationshipName":null,"referenceTo":[]}]},"warnings":[]}"#
         let object = try SchemaImport.object(from: Data(json.utf8))

@@ -13,6 +13,8 @@ nonisolated struct SavedQuery: Identifiable, Codable, Equatable {
     var modified: Date?
     /// The sidebar folder, or nil when the query isn't in one.
     var folder: String?
+    /// The Salesforce org this query is for, or nil if none has been chosen.
+    var org: String?
 }
 
 /// Folders are names stored on the queries, so a folder exists while it has queries in it.

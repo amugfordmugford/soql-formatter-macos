@@ -13,18 +13,19 @@ final class SchemaLibrary {
     private(set) var message: String?
     private(set) var isImporting = false
 
-    var selectedOrgName: String? {
-        didSet { UserDefaults.standard.set(selectedOrgName, forKey: Self.selectedKey) }
+    /// Used for queries that don't have an org of their own.
+    private var preferredOrgName: String? {
+        didSet { UserDefaults.standard.set(preferredOrgName, forKey: Self.preferredKey) }
     }
 
-    var selectedOrg: SchemaOrg? {
-        orgs.first { $0.name == selectedOrgName } ?? orgs.first
+    func org(for query: SavedQuery) -> SchemaOrg? {
+        SchemaOrg.resolve(for: query, in: orgs, preferred: preferredOrgName)
     }
 
-    private static let selectedKey = "selectedOrg"
+    private static let preferredKey = "selectedOrg"
 
     init() {
-        selectedOrgName = UserDefaults.standard.string(forKey: Self.selectedKey)
+        preferredOrgName = UserDefaults.standard.string(forKey: Self.preferredKey)
         if let url = Self.fileURL, let data = try? Data(contentsOf: url) {
             orgs = (try? JSONDecoder().decode([SchemaOrg].self, from: data)) ?? []
         }
@@ -68,7 +69,9 @@ final class SchemaLibrary {
         orgs.removeAll { $0.name == orgName }
         orgs.append(org)
         orgs.sort { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
-        selectedOrgName = orgName
+        if preferredOrgName == nil {
+            preferredOrgName = orgName
+        }
         save()
     }
 

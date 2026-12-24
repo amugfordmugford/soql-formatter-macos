@@ -9,6 +9,9 @@ import AppKit
 /// The Fields panel beside the template.
 struct FieldsPanel: View {
     let schema: SchemaLibrary
+    /// The query's org, or nil if it isn't imported on this Mac.
+    let org: SchemaOrg?
+    @Binding var orgName: String
     @Binding var template: String
     let newQuery: () -> Void
 
@@ -18,12 +21,14 @@ struct FieldsPanel: View {
         let parsed = SOQLTemplate(template)
 
         VStack(spacing: 0) {
-            if let org = schema.selectedOrg {
-                header(parsed, org)
+            if !schema.orgs.isEmpty {
+                header(parsed)
                 Divider()
-                if let objectName = parsed.objectName, let object = org.object(objectName) {
+                if org == nil {
+                    missingOrg
+                } else if let org, let objectName = parsed.objectName, let object = org.object(objectName) {
                     fieldList(object, parsed)
-                } else {
+                } else if let org {
                     missingObject(parsed.objectName, org)
                 }
                 Divider()
@@ -47,14 +52,17 @@ struct FieldsPanel: View {
         }
     }
 
-    private func header(_ parsed: SOQLTemplate, _ org: SchemaOrg) -> some View {
+    private func header(_ parsed: SOQLTemplate) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            if schema.orgs.count > 1 {
-                OrgPicker(schema: schema)
+            if schema.orgs.count > 1 || org == nil {
+                OrgPicker(orgs: schema.orgs, selection: $orgName)
+                    .help("The org this query is for")
             }
-            objectPicker(parsed, org)
-            TextField("Search fields", text: $search)
-                .textFieldStyle(.roundedBorder)
+            if let org {
+                objectPicker(parsed, org)
+                TextField("Search fields", text: $search)
+                    .textFieldStyle(.roundedBorder)
+            }
         }
         .padding(10)
     }
@@ -142,6 +150,17 @@ struct FieldsPanel: View {
         return filterObject.caseInsensitiveCompare(object) == .orderedSame
     }
 
+    private var missingOrg: some View {
+        ContentUnavailableView {
+            Label(orgName.isEmpty ? "No Org" : orgName, systemImage: "questionmark.square.dashed")
+        } description: {
+            Text("This query's org hasn't been imported on this Mac. Import it, or choose another org above.")
+        } actions: {
+            Button("Import Folder…") { chooseSchemaFolder(for: schema) }
+                .disabled(schema.isImporting)
+        }
+    }
+
     private func missingObject(_ name: String?, _ org: SchemaOrg) -> some View {
         ContentUnavailableView {
             Label(name ?? "No Object", systemImage: "questionmark.square.dashed")
@@ -161,23 +180,38 @@ struct FieldsPanel: View {
 /// Starts a query from an imported object.
 struct NewObjectQueryView: View {
     let schema: SchemaLibrary
-    let create: (_ name: String, _ template: String) -> Void
+    let create: (_ name: String, _ template: String, _ orgName: String) -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @State private var orgName: String
     @State private var objectName = ""
     @State private var filterName = "Id"
 
+    init(
+        schema: SchemaLibrary,
+        orgName: String?,
+        create: @escaping (_ name: String, _ template: String, _ orgName: String) -> Void
+    ) {
+        self.schema = schema
+        self.create = create
+        _orgName = State(initialValue: orgName ?? schema.orgs.first?.name ?? "")
+    }
+
+    private var org: SchemaOrg? {
+        schema.orgs.first { $0.name == orgName }
+    }
+
     private var object: SchemaObject? {
-        schema.selectedOrg?.object(objectName)
+        org?.object(objectName)
     }
 
     var body: some View {
         Form {
             if schema.orgs.count > 1 {
-                OrgPicker(schema: schema)
+                OrgPicker(orgs: schema.orgs, selection: $orgName)
             }
             Picker("Object", selection: $objectName) {
-                ForEach(schema.selectedOrg?.objects ?? []) { object in
+                ForEach(org?.objects ?? []) { object in
                     Text("\(object.label) (\(object.name))").tag(object.name)
                 }
             }
@@ -191,7 +225,7 @@ struct NewObjectQueryView: View {
         .frame(width: 440)
         .fixedSize(horizontal: false, vertical: true)
         .onAppear(perform: selectFirstObject)
-        .onChange(of: schema.selectedOrgName) { selectFirstObject() }
+        .onChange(of: orgName) { selectFirstObject() }
         .onChange(of: objectName) { filterName = "Id" }
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
@@ -206,7 +240,7 @@ struct NewObjectQueryView: View {
 
     private func selectFirstObject() {
         if object == nil {
-            objectName = schema.selectedOrg?.objects.first?.name ?? ""
+            objectName = org?.objects.first?.name ?? ""
         }
         filterName = "Id"
     }
@@ -215,7 +249,8 @@ struct NewObjectQueryView: View {
         guard let object, let filter = object.field(filterName) else { return }
         create(
             "\(object.label) by \(filter.label)",
-            SOQLTemplate.starter(object: object.name, filterField: filter.name, nameField: object.field("Name")?.name)
+            SOQLTemplate.starter(object: object.name, filterField: filter.name, nameField: object.field("Name")?.name),
+            orgName
         )
         dismiss()
     }
@@ -251,14 +286,15 @@ struct SchemaSettingsSection: View {
 }
 
 private struct OrgPicker: View {
-    let schema: SchemaLibrary
+    let orgs: [SchemaOrg]
+    @Binding var selection: String
 
     var body: some View {
-        Picker("Org", selection: Binding(
-            get: { schema.selectedOrg?.name ?? "" },
-            set: { schema.selectedOrgName = $0 }
-        )) {
-            ForEach(schema.orgs) { org in
+        Picker("Org", selection: $selection) {
+            if !orgs.contains(where: { $0.name == selection }) {
+                Text(selection.isEmpty ? "Choose an org" : "\(selection) (not imported)").tag(selection)
+            }
+            ForEach(orgs) { org in
                 Text(org.name).tag(org.name)
             }
         }

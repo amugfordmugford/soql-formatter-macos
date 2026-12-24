@@ -70,6 +70,8 @@ You need the [Salesforce CLI](https://developer.salesforce.com/tools/salesforcec
 
 3. In the app, click **Import Folder…** in the Fields panel and choose the folder the script names.
 
+If you import more than one org, choose which one each query is for in the **Org** menu. The choice is saved with the query.
+
 Choose the object in the **From** menu to see its fields. Click a field to add it to the query or remove it. Right-click one to filter by it. Run the export and import again when fields change in Salesforce.
 
 ## Syncing saved queries
@@ -80,7 +82,7 @@ Choose the object in the **From** menu to see its fields. Click a field to add i
 
 If the same query is changed on two Macs, the newest change wins. Use the same version of the app on each Mac.
 
-Only query names, templates and folder names are synced. The values you paste are never saved or synced, but anything you type directly into a template is.
+Only query names, templates, folder names and org names are synced. Imported field names stay on each Mac. The values you paste are never saved or synced, but anything you type directly into a template is.
 
 ## Build and run
 

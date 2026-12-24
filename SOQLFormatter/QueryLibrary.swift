@@ -32,13 +32,19 @@ final class QueryLibrary {
 
     // MARK: - Editing
 
-    func add(named name: String = "New Query", template: String? = nil, in folder: String? = nil) -> SavedQuery.ID {
+    func add(
+        named name: String = "New Query",
+        template: String? = nil,
+        in folder: String? = nil,
+        org: String? = nil
+    ) -> SavedQuery.ID {
         let query = SavedQuery(
             id: UUID(),
             name: name,
             query: template ?? SOQLTemplate.starter(object: "Contact", filterField: "Id", nameField: nil),
             modified: Date(),
-            folder: folder
+            folder: folder,
+            org: org
         )
         queries.append(query)
         didEdit()
@@ -46,7 +52,14 @@ final class QueryLibrary {
     }
 
     func duplicate(_ query: SavedQuery) -> SavedQuery.ID {
-        let copy = SavedQuery(id: UUID(), name: "\(query.name) copy", query: query.query, modified: Date(), folder: query.folder)
+        let copy = SavedQuery(
+            id: UUID(),
+            name: "\(query.name) copy",
+            query: query.query,
+            modified: Date(),
+            folder: query.folder,
+            org: query.org
+        )
         let index = queries.firstIndex { $0.id == query.id } ?? queries.count - 1
         queries.insert(copy, at: index + 1)
         didEdit()
@@ -63,6 +76,13 @@ final class QueryLibrary {
     func rename(_ id: SavedQuery.ID, to name: String) {
         guard let index = queries.firstIndex(where: { $0.id == id }), queries[index].name != name else { return }
         queries[index].name = name
+        queries[index].modified = Date()
+        didEdit()
+    }
+
+    func setOrg(_ org: String, for id: SavedQuery.ID) {
+        guard let index = queries.firstIndex(where: { $0.id == id }), queries[index].org != org else { return }
+        queries[index].org = org
         queries[index].modified = Date()
         didEdit()
     }
