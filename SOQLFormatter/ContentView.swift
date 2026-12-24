@@ -10,6 +10,7 @@ import AppKit
 
 struct ContentView: View {
     let library: QueryLibrary
+    let schema: SchemaLibrary
 
     @State private var selectedID: SavedQuery.ID?
     @State private var input = ""
@@ -27,6 +28,9 @@ struct ContentView: View {
 
     /// Collapsed folder names, one per line. Kept on this Mac only.
     @AppStorage("collapsedFolders") private var collapsedFolders = ""
+
+    @AppStorage("showsFields") private var showsFields = true
+    @State private var isCreatingFromObject = false
 
     @State private var didCopy = false
     @State private var copyResetTask: Task<Void, Never>?
@@ -46,9 +50,23 @@ struct ContentView: View {
                     ToolbarItem(placement: .primaryAction) {
                         copyButton(output.built)
                     }
+                    ToolbarItem(placement: .primaryAction) {
+                        Button {
+                            showsFields.toggle()
+                        } label: {
+                            Label("Fields", systemImage: "sidebar.trailing")
+                        }
+                        .help("Show or hide the field list")
+                    }
+                }
+                .inspector(isPresented: $showsFields) {
+                    FieldsPanel(schema: schema, template: template) {
+                        isCreatingFromObject = true
+                    }
+                    .inspectorColumnWidth(min: 220, ideal: 260, max: 400)
                 }
         }
-        .frame(minWidth: 760, minHeight: 480)
+        .frame(minWidth: 860, minHeight: 480)
         .onAppear {
             if selectedID == nil {
                 selectedID = sidebarQueries.first?.id
@@ -69,6 +87,13 @@ struct ContentView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             library.sync()
+        }
+        .sheet(isPresented: $isCreatingFromObject) {
+            NewObjectQueryView(schema: schema) { name, template in
+                let folder = selectedQuery?.folder
+                selectedID = library.add(named: name, template: template, in: folder)
+                expand(folder)
+            }
         }
         .alert("Name This Query", isPresented: $isRenaming) {
             TextField("Name", text: $draftName)
@@ -199,7 +224,8 @@ struct ContentView: View {
     }
 
     private var templatePane: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        let problems = templateProblems()
+        return VStack(alignment: .leading, spacing: 6) {
             HStack {
                 paneTitle("Template")
                 Spacer()
@@ -214,7 +240,24 @@ struct ContentView: View {
                 .id(selectedID)
                 .frame(minHeight: 80, idealHeight: 110, maxHeight: 160)
                 .accessibilityLabel("Template")
+            ForEach(problems.prefix(3), id: \.message) { problem in
+                Label(problem.message, systemImage: "exclamationmark.triangle")
+                    .font(.callout)
+                    .foregroundStyle(.orange)
+                    .lineLimit(2)
+            }
+            if let suggestion = SOQLSuggestion(text: template.wrappedValue, problems: problems) {
+                SuggestionView(suggestion: suggestion) {
+                    template.wrappedValue = suggestion.fixedText
+                }
+            }
         }
+    }
+
+    /// Warnings only. The query can still be copied, in case the check is wrong.
+    private func templateProblems() -> [SOQLProblem] {
+        let parsed = SOQLTemplate(template.wrappedValue)
+        return SOQLChecker.problems(in: parsed) + parsed.fieldProblems(in: schema.selectedOrg)
     }
 
     private var valuesPane: some View {
@@ -314,7 +357,8 @@ struct ContentView: View {
     private func makeOutput() -> Output {
         guard let selectedQuery else { return Output() }
         do {
-            return Output(built: try QueryBuilder.build(template: selectedQuery.query, input: input))
+            let style = SOQLTemplate(selectedQuery.query).valueStyle(in: schema.selectedOrg)
+            return Output(built: try QueryBuilder.build(template: selectedQuery.query, input: input, style: style))
         } catch {
             return Output(message: error.localizedDescription)
         }
@@ -520,5 +564,5 @@ private extension View {
 }
 
 #Preview {
-    ContentView(library: QueryLibrary())
+    ContentView(library: QueryLibrary(), schema: SchemaLibrary())
 }

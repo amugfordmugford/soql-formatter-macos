@@ -32,11 +32,11 @@ final class QueryLibrary {
 
     // MARK: - Editing
 
-    func add(in folder: String? = nil) -> SavedQuery.ID {
+    func add(named name: String = "New Query", template: String? = nil, in folder: String? = nil) -> SavedQuery.ID {
         let query = SavedQuery(
             id: UUID(),
-            name: "New Query",
-            query: "SELECT Id FROM Contact WHERE Id IN (\(QueryBuilder.placeholder))",
+            name: name,
+            query: template ?? "SELECT Id FROM Contact WHERE Id IN (\(QueryBuilder.placeholder))",
             modified: Date(),
             folder: folder
         )

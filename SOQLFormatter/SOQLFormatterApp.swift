@@ -10,6 +10,7 @@ import SwiftUI
 @main
 struct SOQLFormatterApp: App {
     @State private var library = QueryLibrary()
+    @State private var schema = SchemaLibrary()
 
     init() {
         // Curly quotes and long dashes are invalid in SOQL, so stop macOS from inserting them.
@@ -20,12 +21,12 @@ struct SOQLFormatterApp: App {
     var body: some Scene {
         // One window only: two windows would overwrite each other's autosaved queries.
         Window("SOQL Formatter", id: "main") {
-            ContentView(library: library)
+            ContentView(library: library, schema: schema)
         }
-        .defaultSize(width: 960, height: 640)
+        .defaultSize(width: 1120, height: 640)
 
         Settings {
-            SyncSettingsView(library: library)
+            SyncSettingsView(library: library, schema: schema)
         }
     }
 }

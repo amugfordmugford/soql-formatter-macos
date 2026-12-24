@@ -1,0 +1,250 @@
+//
+//  SchemaViews.swift
+//  SOQLFormatter
+//
+
+import SwiftUI
+import AppKit
+
+/// The Fields panel beside the template.
+struct FieldsPanel: View {
+    let schema: SchemaLibrary
+    @Binding var template: String
+    let newQuery: () -> Void
+
+    @State private var search = ""
+
+    var body: some View {
+        let parsed = SOQLTemplate(template)
+
+        VStack(spacing: 0) {
+            if let org = schema.selectedOrg {
+                header(parsed)
+                Divider()
+                if let objectName = parsed.objectName, let object = org.object(objectName) {
+                    fieldList(object, parsed)
+                } else {
+                    missingObject(parsed.objectName, org)
+                }
+                Divider()
+                Button("New Query from Object…", action: newQuery)
+                    .padding(10)
+            } else {
+                ContentUnavailableView {
+                    Label("No Field Names", systemImage: "list.bullet.rectangle")
+                } description: {
+                    Text("Export objects with scripts/export-fields.sh, then import the folder it creates.")
+                } actions: {
+                    Button("Import Folder…") { chooseSchemaFolder(for: schema) }
+                        .disabled(schema.isImporting)
+                    if let message = schema.message {
+                        Text(message)
+                            .font(.callout)
+                            .foregroundStyle(.red)
+                    }
+                }
+            }
+        }
+    }
+
+    private func header(_ parsed: SOQLTemplate) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if schema.orgs.count > 1 {
+                OrgPicker(schema: schema)
+            }
+            TextField("Search fields", text: $search)
+                .textFieldStyle(.roundedBorder)
+        }
+        .padding(10)
+    }
+
+    private func fieldList(_ object: SchemaObject, _ parsed: SOQLTemplate) -> some View {
+        let fields = object.fields.filter {
+            search.isEmpty
+                || $0.label.localizedCaseInsensitiveContains(search)
+                || $0.name.localizedCaseInsensitiveContains(search)
+        }
+        return List {
+            Section(object.label) {
+                ForEach(fields) { field in
+                    fieldRow(field, parsed)
+                }
+            }
+        }
+    }
+
+    private func fieldRow(_ field: SchemaField, _ parsed: SOQLTemplate) -> some View {
+        let isSelected = parsed.selects(field.name)
+        return Button {
+            template = isSelected ? parsed.removing(field.name) : parsed.adding(field.name)
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                    .foregroundStyle(isSelected ? Color.accentColor : Color.secondary)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(field.label)
+                    Text("\(field.name)  ·  \(field.type)")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                .lineLimit(1)
+                Spacer(minLength: 0)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .help(field.name)
+        .contextMenu {
+            Button("Filter by This Field") {
+                template = parsed.filtering(by: field.name)
+            }
+            .disabled(!canFilter(by: field, parsed))
+            Button("Copy API Name") {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(field.name, forType: .string)
+            }
+        }
+    }
+
+    /// The filter can belong to a subquery on another object, where this field wouldn't be valid.
+    private func canFilter(by field: SchemaField, _ parsed: SOQLTemplate) -> Bool {
+        guard field.filterable, let filterObject = parsed.filter?.objectName, let object = parsed.objectName else {
+            return false
+        }
+        return filterObject.caseInsensitiveCompare(object) == .orderedSame
+    }
+
+    private func missingObject(_ name: String?, _ org: SchemaOrg) -> some View {
+        ContentUnavailableView {
+            Label(name ?? "No Object", systemImage: "questionmark.square.dashed")
+        } description: {
+            if let name {
+                Text("\(name) hasn't been imported for \(org.name).")
+            } else {
+                Text("Add a FROM clause to the template to see that object's fields.")
+            }
+        } actions: {
+            Button("Import Folder…") { chooseSchemaFolder(for: schema) }
+                .disabled(schema.isImporting)
+        }
+    }
+}
+
+/// Starts a query from an imported object.
+struct NewObjectQueryView: View {
+    let schema: SchemaLibrary
+    let create: (_ name: String, _ template: String) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var objectName = ""
+    @State private var filterName = "Id"
+
+    private var object: SchemaObject? {
+        schema.selectedOrg?.object(objectName)
+    }
+
+    var body: some View {
+        Form {
+            if schema.orgs.count > 1 {
+                OrgPicker(schema: schema)
+            }
+            Picker("Object", selection: $objectName) {
+                ForEach(schema.selectedOrg?.objects ?? []) { object in
+                    Text("\(object.label) (\(object.name))").tag(object.name)
+                }
+            }
+            Picker("Match values against", selection: $filterName) {
+                ForEach((object?.fields ?? []).filter(\.filterable)) { field in
+                    Text("\(field.label) (\(field.name))").tag(field.name)
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .frame(width: 440)
+        .fixedSize(horizontal: false, vertical: true)
+        .onAppear(perform: selectFirstObject)
+        .onChange(of: schema.selectedOrgName) { selectFirstObject() }
+        .onChange(of: objectName) { filterName = "Id" }
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                Button("Cancel") { dismiss() }
+            }
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Create", action: finish)
+                    .disabled(object?.field(filterName) == nil)
+            }
+        }
+    }
+
+    private func selectFirstObject() {
+        if object == nil {
+            objectName = schema.selectedOrg?.objects.first?.name ?? ""
+        }
+        filterName = "Id"
+    }
+
+    private func finish() {
+        guard let object, let filter = object.field(filterName) else { return }
+        create(
+            "\(object.label) by \(filter.label)",
+            SOQLTemplate.starter(object: object.name, filterField: filter.name, nameField: object.field("Name")?.name)
+        )
+        dismiss()
+    }
+}
+
+/// The Salesforce section of the Settings window.
+struct SchemaSettingsSection: View {
+    let schema: SchemaLibrary
+
+    var body: some View {
+        Section {
+            ForEach(schema.orgs) { org in
+                LabeledContent {
+                    Button("Remove") { schema.remove(org) }
+                } label: {
+                    Text(org.name)
+                    Text("\(org.objects.count) objects, imported \(org.imported.formatted(date: .abbreviated, time: .omitted))")
+                }
+            }
+            if let message = schema.message {
+                Label(message, systemImage: "exclamationmark.triangle")
+                    .foregroundStyle(.red)
+            }
+            Button("Import Folder…") { chooseSchemaFolder(for: schema) }
+                .disabled(schema.isImporting)
+        } header: {
+            Text("Salesforce Field Names")
+        } footer: {
+            Text("Import a folder made by scripts/export-fields.sh. Field names stay on this Mac.")
+                .foregroundStyle(.secondary)
+        }
+    }
+}
+
+private struct OrgPicker: View {
+    let schema: SchemaLibrary
+
+    var body: some View {
+        Picker("Org", selection: Binding(
+            get: { schema.selectedOrg?.name ?? "" },
+            set: { schema.selectedOrgName = $0 }
+        )) {
+            ForEach(schema.orgs) { org in
+                Text(org.name).tag(org.name)
+            }
+        }
+    }
+}
+
+private func chooseSchemaFolder(for schema: SchemaLibrary) {
+    let panel = NSOpenPanel()
+    panel.canChooseFiles = false
+    panel.canChooseDirectories = true
+    panel.prompt = "Import"
+    panel.message = "Choose the folder for one org, inside Salesforce Fields."
+    if panel.runModal() == .OK, let folder = panel.url {
+        schema.importObjects(from: folder)
+    }
+}

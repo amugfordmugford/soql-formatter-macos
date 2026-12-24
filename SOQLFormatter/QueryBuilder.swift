@@ -8,6 +8,7 @@ import Foundation
 nonisolated enum QueryBuilderError: LocalizedError, Equatable {
     case noValues
     case missingPlaceholder
+    case invalidValue(String, ValueStyle)
 
     var errorDescription: String? {
         switch self {
@@ -15,7 +16,36 @@ nonisolated enum QueryBuilderError: LocalizedError, Equatable {
             return "Paste at least one value to build the query."
         case .missingPlaceholder:
             return "Add {variable} to the template where the values should go, for example: WHERE Id IN ({variable})"
+        case .invalidValue(let value, let style):
+            return "The filter field needs \(style.expected), but the list includes \"\(value)\"."
         }
+    }
+}
+
+/// How values are written in the query. SOQL only allows quotes around text.
+nonisolated enum ValueStyle: Equatable {
+    case text, number, date, dateTime, boolean
+
+    var expected: String {
+        switch self {
+        case .text: "text"
+        case .number: "numbers like 1250.50"
+        case .date: "dates like 2026-12-23"
+        case .dateTime: "times like 2026-12-23T09:30:00Z"
+        case .boolean: "true or false"
+        }
+    }
+
+    fileprivate func accepts(_ value: String) -> Bool {
+        let pattern: String
+        switch self {
+        case .text: return true
+        case .number: pattern = #"[+-]?[0-9]+(\.[0-9]+)?"#
+        case .date: pattern = #"[0-9]{4}-[0-9]{2}-[0-9]{2}"#
+        case .dateTime: pattern = #"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?(Z|[+-][0-9]{2}:?[0-9]{2})"#
+        case .boolean: pattern = "(?i)true|false"
+        }
+        return value.range(of: "^(?:\(pattern))$", options: .regularExpression) != nil
     }
 }
 
@@ -34,7 +64,7 @@ nonisolated enum QueryBuilder {
 
     /// Replaces every placeholder in the template with the quoted, escaped values.
     /// Exact duplicates are dropped; the first of each is kept in order.
-    static func build(template: String, input: String) throws -> BuiltQuery {
+    static func build(template: String, input: String, style: ValueStyle = .text) throws -> BuiltQuery {
         guard template.contains(placeholder) else {
             throw QueryBuilderError.missingPlaceholder
         }
@@ -44,8 +74,12 @@ nonisolated enum QueryBuilder {
         }
         var seen = Set<String>()
         let unique = values.filter { seen.insert($0).inserted }
+        // Unquoted values go into the query as they are, so each one must match its type.
+        if let invalid = unique.first(where: { !style.accepts($0) }) {
+            throw QueryBuilderError.invalidValue(invalid, style)
+        }
         return BuiltQuery(
-            query: template.replacingOccurrences(of: placeholder, with: valueList(unique)),
+            query: template.replacingOccurrences(of: placeholder, with: valueList(unique, style: style)),
             valueCount: unique.count,
             duplicateCount: values.count - unique.count
         )
@@ -89,13 +123,13 @@ nonisolated enum QueryBuilder {
 
     // MARK: - Helpers
 
-    private static func valueList(_ values: [String]) -> String {
+    private static func valueList(_ values: [String], style: ValueStyle) -> String {
         var result = ""
         for (index, value) in values.enumerated() {
             if index > 0 {
                 result += index % valuesPerLine == 0 ? ",\n" : ", "
             }
-            result += quoted(value)
+            result += style == .text ? quoted(value) : value
         }
         return result
     }

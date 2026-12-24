@@ -9,6 +9,7 @@ import AppKit
 /// The Settings window.
 struct SyncSettingsView: View {
     let library: QueryLibrary
+    let schema: SchemaLibrary
 
     var body: some View {
         Form {
@@ -49,6 +50,7 @@ struct SyncSettingsView: View {
                 Text("Choose the same iCloud Drive, Dropbox or OneDrive folder on each Mac. Only query names and templates are synced, never the values you paste.")
                     .foregroundStyle(.secondary)
             }
+            SchemaSettingsSection(schema: schema)
         }
         .formStyle(.grouped)
         .frame(width: 480)

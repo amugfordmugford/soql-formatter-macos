@@ -34,7 +34,9 @@ SELECT Id, Name, Email FROM Contact WHERE Name IN ('Mary Smith', 'Pat O\'Brien')
 - **Flexible input:** separate values with new lines, commas, semicolons or tabs. Values that are already in quotes work too.
 - **Safe quoting:** apostrophes and backslashes are escaped, and spaces inside values are kept.
 - **Duplicates removed:** exact duplicates are dropped, and the app shows how many.
+- **Syntax hints:** common slips are pointed out as you type, like a missing comma, parenthesis or `AND`. When the fix is clear, the app shows it in green and you can apply it with ⌘↩.
 - **Length warning:** you're told when a query is over Salesforce's limit of 100,000 characters.
+- **Salesforce field names:** import objects from the Salesforce CLI to pick fields from a list, catch misspelled ones and leave numbers and dates unquoted.
 - **Saved queries:** templates save automatically, and you can group them into folders.
 - **Sync between Macs:** keep saved queries in a folder in iCloud Drive, Dropbox or OneDrive.
 
@@ -45,9 +47,24 @@ SELECT Id, Name, Email FROM Contact WHERE Name IN ('Mary Smith', 'Pat O\'Brien')
 3. Paste your values.
 4. Click **Copy Query** or press ⇧⌘C.
 
-Every value is treated as text and put in single quotes, so number and date fields aren't supported yet.
+Values are treated as text and put in single quotes. If you've imported the object, number, date and true/false fields are left unquoted.
 
 To organize queries, right-click one and choose **Move to Folder**, or drag it onto a folder.
+
+## Adding Salesforce field names
+
+You need the [Salesforce CLI](https://developer.salesforce.com/tools/salesforcecli), logged in to your org. The app itself never connects to Salesforce.
+
+1. Find your org's alias with `sf org list`.
+2. Export the objects you use. This reads object descriptions, never records.
+
+   ```bash
+   ./scripts/export-fields.sh my-org Contact Account Opportunity
+   ```
+
+3. In the app, click **Import Folder…** in the Fields panel and choose the folder the script names.
+
+Click a field to add it to the query or remove it. Right-click one to filter by it. Run the export and import again when fields change in Salesforce.
 
 ## Syncing saved queries
 
@@ -82,7 +99,7 @@ xcodebuild test -project SOQLFormatter.xcodeproj -scheme SOQLFormatter -destinat
 - Recently used queries
 - Syntax highlighting
 - Splitting long lists into several queries
-- Unquoted output for numbers and dates
+- Field suggestions while typing
 
 ## License
 
