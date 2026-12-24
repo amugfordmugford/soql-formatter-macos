@@ -45,9 +45,23 @@ nonisolated enum QueryFolders {
 }
 
 /// Records a deletion so that sync doesn't bring the query back from another device.
-nonisolated struct DeletedQuery: Codable, Equatable {
+nonisolated struct DeletedQuery: Codable, Equatable, Identifiable {
+    /// How long a deleted query can be restored.
+    static let daysKept = 30
+
     let id: UUID
     var date: Date
+    /// The query itself while it can still be restored. The record stays after this is gone.
+    var query: SavedQuery?
+
+    func isRestorable(at now: Date) -> Bool {
+        query != nil && now.timeIntervalSince(date) < Double(Self.daysKept) * 86_400
+    }
+
+    /// Forgets the query once it can't be restored any more.
+    func pruned(at now: Date) -> DeletedQuery {
+        isRestorable(at: now) ? self : DeletedQuery(id: id, date: date)
+    }
 }
 
 /// Loads and saves the query list in UserDefaults.

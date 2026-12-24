@@ -11,6 +11,9 @@ struct SOQLEditor: NSViewRepresentable {
     @Binding var text: String
     let label: String
     var isEditable = true
+    /// Shows suggestions from this org while typing, if set.
+    var completion: EditorCompletion?
+    var org: SchemaOrg?
 
     func makeCoordinator() -> Coordinator {
         Coordinator(self)
@@ -36,6 +39,11 @@ struct SOQLEditor: NSViewRepresentable {
         textView.setAccessibilityLabel(label)
         textView.string = text
         context.coordinator.colour(textView)
+        completion?.accept = { [weak textView, weak coordinator = context.coordinator] item in
+            if let textView {
+                coordinator?.accept(item, in: textView)
+            }
+        }
         return scrollView
     }
 
@@ -49,6 +57,11 @@ struct SOQLEditor: NSViewRepresentable {
         var parent: SOQLEditor
         private let history = UndoManager()
         private var isShowingNewText = false
+        private var isAccepting = false
+        /// The part of the text that a suggestion replaces.
+        private var completionRange: NSRange?
+        /// Where the cursor was when the suggestions were shown.
+        private var completionCursor: NSRange?
 
         /// Colouring a very long result would slow down typing.
         private static let colourLimit = 50_000
@@ -65,12 +78,100 @@ struct SOQLEditor: NSViewRepresentable {
             guard !isShowingNewText, let textView = notification.object as? NSTextView else { return }
             parent.text = textView.string
             colour(textView)
+            if !isAccepting {
+                suggest(in: textView)
+            }
+        }
+
+        // MARK: - Suggestions
+
+        /// Moving the cursor away closes the list. Typing moves it too, but `textDidChange` then shows a new list.
+        func textViewDidChangeSelection(_ notification: Notification) {
+            guard !isShowingNewText, let textView = notification.object as? NSTextView else { return }
+            if textView.selectedRange() != completionCursor {
+                parent.completion?.hide()
+            }
+        }
+
+        func textDidEndEditing(_ notification: Notification) {
+            parent.completion?.hide()
+        }
+
+        func textView(_ textView: NSTextView, doCommandBy selector: Selector) -> Bool {
+            guard let completion = parent.completion, completion.isShowing else { return false }
+            switch selector {
+            case #selector(NSResponder.insertTab(_:)):
+                completion.acceptSelection()
+            case #selector(NSResponder.insertNewline(_:)):
+                guard completion.hasMoved else {
+                    completion.hide()
+                    return false
+                }
+                completion.acceptSelection()
+            case #selector(NSResponder.moveDown(_:)):
+                completion.move(by: 1)
+            case #selector(NSResponder.moveUp(_:)):
+                completion.move(by: -1)
+            case #selector(NSResponder.cancelOperation(_:)), #selector(NSTextView.complete(_:)):
+                completion.hide()
+            default:
+                return false
+            }
+            return true
+        }
+
+        func accept(_ item: SOQLCompletion.Item, in textView: NSTextView) {
+            guard let range = completionRange, NSMaxRange(range) <= textView.string.utf16.count else { return }
+            isAccepting = true
+            textView.insertText(item.text, replacementRange: range)
+            isAccepting = false
+            textView.window?.makeFirstResponder(textView)
+            // After a lookup such as "Account.", suggest that object's fields.
+            if item.text.hasSuffix(".") {
+                suggest(in: textView)
+            } else {
+                parent.completion?.hide()
+            }
+        }
+
+        private func suggest(in textView: NSTextView) {
+            guard let completion = parent.completion else { return }
+            let text = textView.string
+            let selection = textView.selectedRange()
+            guard selection.length == 0, !textView.hasMarkedText(),
+                  let cursor = Range(selection, in: text)?.lowerBound,
+                  let found = SOQLCompletion(text: text, cursor: cursor, org: parent.org) else {
+                completion.hide()
+                return
+            }
+            let range = NSRange(found.range, in: text)
+            guard let position = listPosition(for: range, in: textView) else {
+                completion.hide()
+                return
+            }
+            completionRange = range
+            completionCursor = selection
+            completion.show(found.items, at: position)
+        }
+
+        /// The point below the start of the range, measured from the top left of the scroll view.
+        private func listPosition(for range: NSRange, in textView: NSTextView) -> CGPoint? {
+            guard let window = textView.window, let scrollView = textView.enclosingScrollView else { return nil }
+            let start = NSRange(location: range.location, length: 0)
+            let onScreen = textView.firstRect(forCharacterRange: start, actualRange: nil)
+            let rect = scrollView.convert(window.convertFromScreen(onScreen), from: nil)
+            let bottom = scrollView.isFlipped ? rect.maxY : scrollView.bounds.height - rect.minY
+            return CGPoint(x: rect.minX, y: bottom + 4)
         }
 
         /// Shows text changed elsewhere, such as by the field list or a suggested fix.
         func show(_ text: String, in textView: NSTextView) {
             isShowingNewText = true
             defer { isShowingNewText = false }
+            if let completion = parent.completion, completion.isShowing {
+                // SwiftUI is updating the view now, so the list has to close afterwards.
+                Task { completion.hide() }
+            }
 
             guard parent.isEditable else {
                 textView.string = text

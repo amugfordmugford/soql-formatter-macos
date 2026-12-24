@@ -7,9 +7,9 @@ import Foundation
 
 /// The contents of the sync file.
 nonisolated struct SyncDocument: SyncableDocument {
-    /// Version 2 added folders and version 3 added orgs. Earlier builds refuse the file
-    /// instead of dropping them.
-    static let currentVersion = 3
+    /// Version 2 added folders, version 3 added orgs and version 4 keeps deleted queries for a while.
+    /// Earlier builds refuse the file instead of dropping them.
+    static let currentVersion = 4
 
     var version = SyncDocument.currentVersion
     var queries: [SavedQuery] = []
@@ -36,10 +36,14 @@ nonisolated enum QuerySync {
 
     /// Combines two documents. The latest change to each query wins, and a deletion
     /// wins over any earlier edit. The order of `first` is kept.
-    static func merge(_ first: SyncDocument, _ second: SyncDocument) -> SyncDocument {
-        var deletionDates: [UUID: Date] = [:]
+    static func merge(_ first: SyncDocument, _ second: SyncDocument, now: Date = Date()) -> SyncDocument {
+        var latestDeletions: [UUID: DeletedQuery] = [:]
         for deletion in first.deletions + second.deletions {
-            deletionDates[deletion.id] = max(deletion.date, deletionDates[deletion.id] ?? .distantPast)
+            if let other = latestDeletions[deletion.id],
+               other.date > deletion.date || other.date == deletion.date && other.query != nil {
+                continue
+            }
+            latestDeletions[deletion.id] = deletion
         }
 
         var queries: [SavedQuery] = []
@@ -55,12 +59,14 @@ nonisolated enum QuerySync {
             }
         }
         queries.removeAll { query in
-            guard let deleted = deletionDates[query.id] else { return false }
+            guard let deleted = latestDeletions[query.id]?.date else { return false }
             return deleted >= modifiedDate(query)
         }
 
-        let deletions = deletionDates
-            .map { DeletedQuery(id: $0.key, date: $0.value) }
+        let live = Set(queries.map(\.id))
+        let deletions = latestDeletions.values
+            // A restored query doesn't need its old copy.
+            .map { live.contains($0.id) ? DeletedQuery(id: $0.id, date: $0.date) : $0.pruned(at: now) }
             .sorted { $0.id.uuidString < $1.id.uuidString }
         return SyncDocument(queries: queries, deletions: deletions)
     }

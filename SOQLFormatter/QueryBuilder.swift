@@ -24,11 +24,16 @@ nonisolated enum QueryBuilderError: LocalizedError, Equatable {
 
 /// How values are written in the query. SOQL only allows quotes around text.
 nonisolated enum ValueStyle: Equatable {
-    case text, number, date, dateTime, boolean
+    case text, id, number, date, dateTime, boolean
+
+    var isQuoted: Bool {
+        self == .text || self == .id
+    }
 
     var expected: String {
         switch self {
         case .text: "text"
+        case .id: "Salesforce IDs"
         case .number: "numbers like 1250.50"
         case .date: "dates like 2026-12-23"
         case .dateTime: "times like 2026-12-23T09:30:00Z"
@@ -39,7 +44,8 @@ nonisolated enum ValueStyle: Equatable {
     fileprivate func accepts(_ value: String) -> Bool {
         let pattern: String
         switch self {
-        case .text: return true
+        // Unusual IDs only get a warning, in case the check is wrong.
+        case .text, .id: return true
         case .number: pattern = #"[+-]?[0-9]+(\.[0-9]+)?"#
         case .date: pattern = #"[0-9]{4}-[0-9]{2}-[0-9]{2}"#
         case .dateTime: pattern = #"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?(Z|[+-][0-9]{2}:?[0-9]{2})"#
@@ -51,8 +57,11 @@ nonisolated enum ValueStyle: Equatable {
 
 nonisolated struct BuiltQuery: Equatable {
     let query: String
-    let valueCount: Int
+    /// The values without duplicates, as they were pasted.
+    let values: [String]
     let duplicateCount: Int
+
+    var valueCount: Int { values.count }
 }
 
 /// Turns a pasted list of values into a SOQL query.
@@ -63,7 +72,8 @@ nonisolated enum QueryBuilder {
     static let maximumLength = 100_000
 
     /// Replaces every placeholder in the template with the quoted, escaped values.
-    /// Exact duplicates are dropped; the first of each is kept in order.
+    /// Exact duplicates are dropped; the first of each is kept in order. The 15- and 18-character
+    /// forms of an ID count as duplicates.
     static func build(template: String, input: String, style: ValueStyle = .text) throws -> BuiltQuery {
         guard template.contains(placeholder) else {
             throw QueryBuilderError.missingPlaceholder
@@ -73,14 +83,17 @@ nonisolated enum QueryBuilder {
             throw QueryBuilderError.noValues
         }
         var seen = Set<String>()
-        let unique = values.filter { seen.insert($0).inserted }
+        let unique = values.filter { value in
+            let id = style == .id ? SalesforceID.canonical(value) : nil
+            return seen.insert(id ?? value).inserted
+        }
         // Unquoted values go into the query as they are, so each one must match its type.
         if let invalid = unique.first(where: { !style.accepts($0) }) {
             throw QueryBuilderError.invalidValue(invalid, style)
         }
         return BuiltQuery(
             query: template.replacingOccurrences(of: placeholder, with: valueList(unique, style: style)),
-            valueCount: unique.count,
+            values: unique,
             duplicateCount: values.count - unique.count
         )
     }
@@ -129,7 +142,7 @@ nonisolated enum QueryBuilder {
             if index > 0 {
                 result += index % valuesPerLine == 0 ? ",\n" : ", "
             }
-            result += style == .text ? quoted(value) : value
+            result += style.isQuoted ? quoted(value) : value
         }
         return result
     }

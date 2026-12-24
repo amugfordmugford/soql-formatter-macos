@@ -16,6 +16,7 @@ struct FieldsPanel: View {
     let newQuery: () -> Void
 
     @State private var search = ""
+    @State private var showsOnlySelected = false
 
     var body: some View {
         let parsed = SOQLTemplate(template)
@@ -27,7 +28,7 @@ struct FieldsPanel: View {
                 if org == nil {
                     missingOrg
                 } else if let org, let objectName = parsed.objectName, let object = org.object(objectName) {
-                    fieldList(object, parsed)
+                    fieldList(object, parsed, org)
                 } else if let org {
                     missingObject(parsed.objectName, org)
                 }
@@ -63,6 +64,8 @@ struct FieldsPanel: View {
                 objectPicker(parsed, org)
                 TextField("Search fields", text: $search)
                     .textFieldStyle(.roundedBorder)
+                Toggle("Only fields in this query", isOn: $showsOnlySelected)
+                    .controlSize(.small)
             }
         }
         .padding(10)
@@ -94,19 +97,35 @@ struct FieldsPanel: View {
         .help("The object to query")
     }
 
-    private func fieldList(_ object: SchemaObject, _ parsed: SOQLTemplate) -> some View {
-        let fields = object.fields.filter {
-            search.isEmpty
-                || $0.label.localizedCaseInsensitiveContains(search)
-                || $0.name.localizedCaseInsensitiveContains(search)
-        }
+    private func fieldList(_ object: SchemaObject, _ parsed: SOQLTemplate, _ org: SchemaOrg) -> some View {
+        let fields = object.fields.filter { matchesSearch($0) && (!showsOnlySelected || parsed.selects($0.name)) }
+        let related = showsOnlySelected ? parsed.relatedFields(on: object, in: org).filter(matchesSearch) : []
         return List {
             Section(object.label) {
                 ForEach(fields) { field in
                     fieldRow(field, parsed)
                 }
             }
+            if !related.isEmpty {
+                Section("Related Objects") {
+                    ForEach(related) { field in
+                        fieldRow(field, parsed)
+                    }
+                }
+            }
         }
+        .overlay {
+            if fields.isEmpty && related.isEmpty {
+                Text(search.isEmpty ? "No fields selected" : "No matching fields")
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private func matchesSearch(_ field: SchemaField) -> Bool {
+        search.isEmpty
+            || field.label.localizedCaseInsensitiveContains(search)
+            || field.name.localizedCaseInsensitiveContains(search)
     }
 
     private func fieldRow(_ field: SchemaField, _ parsed: SOQLTemplate) -> some View {

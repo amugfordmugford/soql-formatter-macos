@@ -133,8 +133,46 @@ nonisolated struct SOQLTemplate {
 
     /// How the pasted values should be written, based on the filter field's type.
     func valueStyle(in org: SchemaOrg?) -> ValueStyle {
-        guard let org, let filter, let object = filter.objectName else { return .text }
-        return org.field(filter.fieldName, on: object)?.valueStyle ?? .text
+        guard let filter else { return .text }
+        if let org, let object = filter.objectName, let field = org.field(filter.fieldName, on: object) {
+            return field.valueStyle
+        }
+        // Standard ID fields can be recognized by name, such as Id, AccountId and Account.Id.
+        let name = filter.fieldName.split(separator: ".").last ?? ""
+        return name.hasSuffix("Id") || name.caseInsensitiveCompare("Id") == .orderedSame ? .id : .text
+    }
+
+    /// Which object's IDs the filter field holds.
+    func idTarget(in org: SchemaOrg?) -> IDTarget {
+        guard let filter, let object = filter.objectName else { return .any }
+        if let field = org?.field(filter.fieldName, on: object), field.type == "reference" {
+            let targets = field.referenceTo ?? []
+            return targets.count == 1 ? .one(targets[0]) : .any
+        }
+        if filter.fieldName.caseInsensitiveCompare("Id") == .orderedSame {
+            return .one(object)
+        }
+        // AccountId and Account.Id both hold account IDs. Names like OwnerId don't say which object they're for.
+        let name = filter.fieldName.split(separator: ".").suffix(2).joined()
+        guard name.hasSuffix("Id") else { return .any }
+        let target = String(name.dropLast(2))
+        return SalesforceID.prefix(forObject: target) == nil ? .any : .one(target)
+    }
+
+    /// Selected fields reached through a lookup, such as Account.Name, described for the field list.
+    func relatedFields(on object: SchemaObject, in org: SchemaOrg) -> [SchemaField] {
+        var seen = Set<String>()
+        return selected.compactMap(\.name)
+            .filter { $0.contains(".") && seen.insert($0.lowercased()).inserted }
+            .map { path in
+                let field = org.field(path, on: object.name)
+                return SchemaField(
+                    name: path,
+                    label: field?.label ?? path,
+                    type: field?.type ?? "related",
+                    filterable: field?.filterable ?? true
+                )
+            }
     }
 
     /// Plain field names that the imported object doesn't have, with the likely name when it looks like a typo.

@@ -68,7 +68,7 @@ final class QueryBuilderTests: XCTestCase {
 
     func testRemovesDuplicatesInOrder() throws {
         let built = try QueryBuilder.build(template: "{variable}", input: "b\na\nb\nB")
-        XCTAssertEqual(built, BuiltQuery(query: "'b', 'a', 'B'", valueCount: 3, duplicateCount: 1))
+        XCTAssertEqual(built, BuiltQuery(query: "'b', 'a', 'B'", values: ["b", "a", "B"], duplicateCount: 1))
     }
 
     func testNoValuesThrows() {

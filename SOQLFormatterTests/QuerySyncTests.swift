@@ -56,6 +56,43 @@ final class QuerySyncTests: XCTestCase {
         XCTAssertEqual(QuerySync.merge(edited, deleted).queries.map(\.name), ["Kept"])
     }
 
+    func testDeletedQueryCanBeRestoredOnAnotherMac() throws {
+        let id = UUID()
+        let now = Date()
+        let gone = query("Gone", id: id, at: 1)
+        let deleted = SyncDocument(deletions: [DeletedQuery(id: id, date: now, query: gone)])
+        _ = try QuerySync.exchange(deleted, in: folder, isFirstSync: false)
+        let other = try QuerySync.exchange(SyncDocument(queries: [gone]), in: folder, isFirstSync: false)
+        XCTAssertTrue(other.queries.isEmpty)
+        XCTAssertEqual(other.deletions.first?.query, gone)
+
+        var restored = gone
+        restored.modified = now.addingTimeInterval(1)
+        let back = SyncDocument(queries: [restored], deletions: [DeletedQuery(id: id, date: now)])
+        _ = try QuerySync.exchange(back, in: folder, isFirstSync: false)
+        let first = try QuerySync.exchange(deleted, in: folder, isFirstSync: false)
+        XCTAssertEqual(first.queries, [restored])
+        XCTAssertNil(first.deletions.first?.query)
+    }
+
+    func testDeletingForGoodReachesOtherMacs() {
+        let id = UUID()
+        let now = Date()
+        let kept = SyncDocument(deletions: [DeletedQuery(id: id, date: now, query: query("Gone", id: id, at: 1))])
+        let removed = SyncDocument(deletions: [DeletedQuery(id: id, date: now.addingTimeInterval(1))])
+        XCTAssertEqual(QuerySync.merge(kept, removed), removed)
+        XCTAssertEqual(QuerySync.merge(removed, kept), removed)
+    }
+
+    func testDeletedQueryIsForgottenAfterThirtyDays() {
+        let id = UUID()
+        let deleted = SyncDocument(deletions: [DeletedQuery(id: id, date: Date(), query: query("Gone", id: id, at: 1))])
+        let later = Date().addingTimeInterval(31 * 86_400)
+        XCTAssertNotNil(QuerySync.merge(deleted, deleted).deletions.first?.query)
+        XCTAssertEqual(QuerySync.merge(deleted, deleted, now: later).deletions.map(\.id), [id])
+        XCTAssertNil(QuerySync.merge(deleted, deleted, now: later).deletions.first?.query)
+    }
+
     func testTwoDevicesEndUpWithTheSameQueries() throws {
         let deviceA = SyncDocument(queries: [query("A", at: 1)])
         let deviceB = SyncDocument(queries: [query("B", at: 1)])

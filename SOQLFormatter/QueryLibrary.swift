@@ -14,7 +14,7 @@ final class QueryLibrary {
     private(set) var lastSynced: Date?
     private(set) var syncError: String?
 
-    @ObservationIgnored private var deletions: [DeletedQuery]
+    private var deletions: [DeletedQuery]
     @ObservationIgnored private var isFirstSync = false
     @ObservationIgnored private var isSyncing = false
     @ObservationIgnored private var needsAnotherSync = false
@@ -25,7 +25,7 @@ final class QueryLibrary {
 
     init() {
         queries = QueryStore.load()
-        deletions = QueryStore.loadDeletions()
+        deletions = QueryStore.loadDeletions().map { $0.pruned(at: Date()) }
         isFirstSync = !UserDefaults.standard.bool(forKey: Self.hasSyncedKey)
         restoreSyncFolder()
     }
@@ -113,8 +113,46 @@ final class QueryLibrary {
     }
 
     func delete(_ id: SavedQuery.ID) {
+        guard let query = queries.first(where: { $0.id == id }) else { return }
         queries.removeAll { $0.id == id }
-        deletions.append(DeletedQuery(id: id, date: Date()))
+        deletions.removeAll { $0.id == id }
+        // An edit from another Mac can be dated slightly ahead of this one's clock.
+        let date = max(Date(), (query.modified ?? .distantPast).addingTimeInterval(0.001))
+        deletions.append(DeletedQuery(id: id, date: date, query: query))
+        didEdit()
+    }
+
+    // MARK: - Recently deleted
+
+    /// Deleted queries that can still be restored, with the latest first.
+    var recentlyDeleted: [DeletedQuery] {
+        let now = Date()
+        return deletions
+            .filter { deletion in
+                deletion.isRestorable(at: now) && !queries.contains { $0.id == deletion.id }
+            }
+            .sorted { $0.date > $1.date }
+    }
+
+    func restore(_ deletion: DeletedQuery) {
+        guard var query = deletion.query, !queries.contains(where: { $0.id == query.id }) else { return }
+        // Sync keeps the query only if it changed after it was deleted.
+        query.modified = max(Date(), deletion.date.addingTimeInterval(0.001))
+        queries.append(query)
+        deletions = deletions.map { $0.id == query.id ? DeletedQuery(id: $0.id, date: $0.date) : $0 }
+        didEdit()
+    }
+
+    /// Removes deleted queries for good. The records stay, so sync doesn't bring the queries back.
+    func forgetDeleted() {
+        // Only the listed ones: a restored query must not be deleted again.
+        let ids = Set(recentlyDeleted.map(\.id))
+        for index in deletions.indices where ids.contains(deletions[index].id) {
+            deletions[index] = DeletedQuery(
+                id: deletions[index].id,
+                date: max(Date(), deletions[index].date.addingTimeInterval(0.001))
+            )
+        }
         didEdit()
     }
 

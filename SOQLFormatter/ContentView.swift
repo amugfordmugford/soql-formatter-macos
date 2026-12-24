@@ -31,6 +31,9 @@ struct ContentView: View {
 
     @AppStorage("showsFields") private var showsFields = true
     @State private var isCreatingFromObject = false
+    @State private var completion = EditorCompletion()
+    @State private var isFindingMissing = false
+    @State private var isShowingDeleted = false
 
     @State private var didCopy = false
     @State private var copyResetTask: Task<Void, Never>?
@@ -98,6 +101,15 @@ struct ContentView: View {
                 expand(folder)
             }
         }
+        .sheet(isPresented: $isFindingMissing) {
+            missingValues(output)
+        }
+        .sheet(isPresented: $isShowingDeleted) {
+            RecentlyDeletedView(library: library) { query in
+                expand(query.folder)
+                selectedID = query.id
+            }
+        }
         .alert("Name This Query", isPresented: $isRenaming) {
             TextField("Name", text: $draftName)
             Button("Save", action: finishRenaming)
@@ -115,7 +127,7 @@ struct ContentView: View {
             Button("Delete", role: .destructive, action: deleteQuery)
             Button("Cancel", role: .cancel) { }
         } message: {
-            Text("This can't be undone.")
+            Text("You can restore it from Recently Deleted for \(DeletedQuery.daysKept) days.")
         }
     }
 
@@ -139,7 +151,22 @@ struct ContentView: View {
             }
         }
         .safeAreaInset(edge: .bottom) {
-            SyncStatusView(library: library)
+            VStack(alignment: .leading, spacing: 0) {
+                if !library.recentlyDeleted.isEmpty {
+                    Button {
+                        isShowingDeleted = true
+                    } label: {
+                        Label("Recently Deleted", systemImage: "trash")
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .padding([.top, .horizontal], 12)
+                }
+                SyncStatusView(library: library)
+            }
         }
         .onDeleteCommand {
             if let selectedID {
@@ -216,8 +243,10 @@ struct ContentView: View {
         } else {
             VStack(alignment: .leading, spacing: 16) {
                 templatePane
+                    // Keeps the suggestions above the panes below.
+                    .zIndex(1)
                 HStack(alignment: .top, spacing: 16) {
-                    valuesPane
+                    valuesPane(output)
                     resultPane(output)
                 }
                 statusLine(output)
@@ -247,10 +276,16 @@ struct ContentView: View {
                 .keyboardShortcut("l", modifiers: [.command, .shift])
                 .help("Put each part of the query on its own line (⇧⌘L)")
             }
-            SOQLEditor(text: template, label: "Template")
+            SOQLEditor(text: template, label: "Template", completion: completion, org: currentOrg)
                 .editorStyle()
                 .id(selectedID)
                 .frame(minHeight: 80, idealHeight: 110, maxHeight: 160)
+                .overlay(alignment: .topLeading) {
+                    CompletionList(completion: completion)
+                        .padding(editorPadding)
+                }
+                .zIndex(1)
+                .onChange(of: selectedID) { completion.hide() }
             ForEach(problems.prefix(3), id: \.message) { problem in
                 Label(problem.message, systemImage: "exclamationmark.triangle")
                     .font(.callout)
@@ -271,7 +306,7 @@ struct ContentView: View {
         return SOQLChecker.problems(in: parsed) + parsed.fieldProblems(in: currentOrg)
     }
 
-    private var valuesPane: some View {
+    private func valuesPane(_ output: Output) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 paneTitle("Values")
@@ -290,13 +325,34 @@ struct ContentView: View {
                     }
                 }
                 .accessibilityLabel("Values")
+            ForEach(output.valueProblems, id: \.message) { problem in
+                HStack(alignment: .firstTextBaseline) {
+                    Label(problem.message, systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(.orange)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if let remaining = problem.remaining {
+                        Spacer(minLength: 0)
+                        Button("Remove") { input = remaining.joined(separator: "\n") }
+                            .controlSize(.small)
+                    }
+                }
+                .font(.callout)
+            }
         }
     }
 
     private func resultPane(_ output: Output) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            paneTitle("Result")
-                .frame(height: 20)
+            HStack {
+                paneTitle("Result")
+                Spacer()
+                Button("Find Missing…") { isFindingMissing = true }
+                    .controlSize(.small)
+                    .keyboardShortcut("m", modifiers: [.command, .shift])
+                    .help("See which values Salesforce didn't return (⇧⌘M)")
+                    .disabled(output.built == nil)
+            }
+            .frame(height: 20)
             SOQLEditor(text: .constant(output.built?.query ?? ""), label: "Result", isEditable: false)
                 .editorStyle()
                 .overlay(alignment: .topLeading) {
@@ -356,18 +412,33 @@ struct ContentView: View {
             .allowsHitTesting(false)
     }
 
+    private func missingValues(_ output: Output) -> some View {
+        let parsed = SOQLTemplate(template.wrappedValue)
+        let fieldName = parsed.filter?.fieldName
+        return MissingValuesView(
+            values: output.built?.values ?? [],
+            style: parsed.valueStyle(in: currentOrg),
+            fieldName: fieldName,
+            isFieldSelected: fieldName.map { parsed.selects($0) } ?? true
+        )
+    }
+
     // MARK: - Output
 
     private struct Output {
         var built: BuiltQuery?
         var message: String?
+        var valueProblems: [ValueProblem] = []
     }
 
     private func makeOutput() -> Output {
         guard let selectedQuery else { return Output() }
         do {
-            let style = SOQLTemplate(selectedQuery.query).valueStyle(in: currentOrg)
-            return Output(built: try QueryBuilder.build(template: selectedQuery.query, input: input, style: style))
+            let parsed = SOQLTemplate(selectedQuery.query)
+            let style = parsed.valueStyle(in: currentOrg)
+            let built = try QueryBuilder.build(template: selectedQuery.query, input: input, style: style)
+            let problems = style == .id ? IDChecker.problems(in: built.values, target: parsed.idTarget(in: currentOrg)) : []
+            return Output(built: built, valueProblems: problems)
         } catch {
             return Output(message: error.localizedDescription)
         }
@@ -566,13 +637,15 @@ struct ContentView: View {
     }
 }
 
-private extension View {
-    /// Shared look for the three text areas.
+private let editorPadding: CGFloat = 8
+
+extension View {
+    /// Shared look for the text areas.
     func editorStyle() -> some View {
         self
             .font(.system(.body, design: .monospaced))
             .scrollContentBackground(.hidden)
-            .padding(8)
+            .padding(editorPadding)
             .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
             .overlay {
                 RoundedRectangle(cornerRadius: 8)

@@ -37,13 +37,16 @@ WHERE Name IN ('Mary Smith', 'Pat O\'Brien')
 - **Live result:** the query updates as you type or paste.
 - **Flexible input:** separate values with new lines, commas, semicolons or tabs. Values that are already in quotes work too.
 - **Safe quoting:** apostrophes and backslashes are escaped, and spaces inside values are kept.
-- **Duplicates removed:** exact duplicates are dropped, and the app shows how many.
+- **Duplicates removed:** exact duplicates are dropped, and the app shows how many. The 15- and 18-character forms of an ID count as the same record.
+- **ID checks:** when you match against an ID field, the app points out values that aren't Salesforce IDs and IDs for the wrong object.
+- **Find Missing:** paste the results from Salesforce to see which of your values weren't returned (⇧⌘M).
+- **Suggestions:** object and field names appear as you type, if you've imported them. Press Tab to insert one, or use the arrow keys and Return.
 - **Tidy Layout:** puts each part of a one-line query on its own line (⇧⌘L).
 - **Colour coding:** keywords, objects, fields and values each have their own colour.
 - **Syntax hints:** common slips are pointed out as you type, like a missing comma, parenthesis or `AND`. When the fix is clear, the app shows it in green and you can apply it with ⌘↩.
 - **Length warning:** you're told when a query is over Salesforce's limit of 100,000 characters.
 - **Salesforce field names:** import objects from the Salesforce CLI to pick fields from a list, catch misspelled ones and leave numbers and dates unquoted.
-- **Saved queries:** templates save automatically, and you can group them into folders.
+- **Saved queries:** templates save automatically, and you can group them into folders. Deleted queries can be restored for 30 days.
 - **Sync between Macs:** keep saved queries and imported field names in a folder in iCloud Drive, Dropbox or OneDrive.
 
 ## Using the app
@@ -72,7 +75,7 @@ You need the [Salesforce CLI](https://developer.salesforce.com/tools/salesforcec
 
 If you import more than one org, choose which one each query is for in the **Org** menu. The choice is saved with the query.
 
-Choose the object in the **From** menu to see its fields. Click a field to add it to the query or remove it. Right-click one to filter by it. Run the export and import again when fields change in Salesforce.
+Choose the object in the **From** menu to see its fields. Click a field to add it to the query or remove it. Right-click one to filter by it. Turn on **Only fields in this query** to list just the ones it uses. Run the export and import again when fields change in Salesforce.
 
 The app has these commands ready to copy, filled in with your orgs and objects: choose **Help › Terminal Commands** (⌘T). The ones for updating the code and building a zip for your other Macs are there too. Set the project folder at the top of that window once on each Mac.
 
@@ -108,7 +111,6 @@ xcodebuild test -project SOQLFormatter.xcodeproj -scheme SOQLFormatter -destinat
 
 - Recently used queries
 - Splitting long lists into several queries
-- Field suggestions while typing
 
 ## License
 

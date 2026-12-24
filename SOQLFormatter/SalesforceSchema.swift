@@ -18,6 +18,7 @@ nonisolated struct SchemaField: Codable, Equatable, Identifiable {
 
     var valueStyle: ValueStyle {
         switch type {
+        case "id", "reference": .id
         case "int", "long", "double", "currency", "percent": .number
         case "date": .date
         case "datetime": .dateTime
