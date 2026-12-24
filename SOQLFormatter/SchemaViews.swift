@@ -77,7 +77,7 @@ struct FieldsPanel: View {
     private func objectPicker(_ parsed: SOQLTemplate, _ org: SchemaOrg) -> some View {
         let imported = parsed.objectName.flatMap { org.object($0) }
         return Picker("From", selection: Binding(
-            get: { imported?.name ?? parsed.objectName ?? "" },
+            get: { imported?.name ?? "" },
             set: { name in
                 if let object = org.object(name) {
                     template = parsed.from(object)
@@ -85,12 +85,9 @@ struct FieldsPanel: View {
                 }
             }
         )) {
+            // An object that isn't imported is named in the message below, not offered here.
             if imported == nil {
-                if let name = parsed.objectName {
-                    Text("\(name) (not imported)").tag(name)
-                } else {
-                    Text("Choose an object").tag("")
-                }
+                Text("Choose an object").tag("")
             }
             ForEach(org.objects) { object in
                 Text(object.label).tag(object.name)
