@@ -25,13 +25,17 @@ struct FieldsPanel: View {
             if !schema.orgs.isEmpty {
                 header(parsed)
                 Divider()
-                if org == nil {
-                    missingOrg
-                } else if let org, let objectName = parsed.objectName, let object = org.object(objectName) {
-                    fieldList(object, parsed, org)
-                } else if let org {
-                    missingObject(parsed.objectName, org)
+                Group {
+                    if org == nil {
+                        missingOrg
+                    } else if let org, let objectName = parsed.objectName, let object = org.object(objectName) {
+                        fieldList(object, parsed, org)
+                    } else if let org {
+                        missingObject(parsed.objectName, org)
+                    }
                 }
+                // Keeps the menus at the top and the button at the bottom, whatever is between them.
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
                 Divider()
                 Button("New Query from Object…", action: newQuery)
                     .padding(10)
@@ -41,9 +45,7 @@ struct FieldsPanel: View {
                 } description: {
                     Text("Export objects from the Salesforce CLI, then import the folder.")
                 } actions: {
-                    Button("Import Folder…") { chooseSchemaFolder(for: schema) }
-                        .disabled(schema.isImporting)
-                    TerminalCommandsButton()
+                    importButtons
                     if let message = schema.message {
                         Text(message)
                             .font(.callout)
@@ -191,6 +193,13 @@ struct FieldsPanel: View {
                 Text("Choose an object above to see its fields.")
             }
         } actions: {
+            importButtons
+        }
+    }
+
+    /// Stacked, because side by side they're wider than the panel.
+    private var importButtons: some View {
+        VStack(spacing: 8) {
             Button("Import Folder…") { chooseSchemaFolder(for: schema) }
                 .disabled(schema.isImporting)
             TerminalCommandsButton()
