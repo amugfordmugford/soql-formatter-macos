@@ -8,11 +8,8 @@ import AppKit
 
 /// A text area that colours SOQL. SwiftUI's own editor can't colour text while keeping it plain.
 struct SOQLEditor: NSViewRepresentable {
-    static let templateIdentifier = NSUserInterfaceItemIdentifier("template")
-
     @Binding var text: String
     let label: String
-    var identifier: NSUserInterfaceItemIdentifier?
     var isEditable = true
 
     func makeCoordinator() -> Coordinator {
@@ -26,7 +23,6 @@ struct SOQLEditor: NSViewRepresentable {
         guard let textView = scrollView.documentView as? NSTextView else { return scrollView }
 
         textView.delegate = context.coordinator
-        textView.identifier = identifier
         textView.isEditable = isEditable
         textView.isSelectable = true
         textView.isRichText = false

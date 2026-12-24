@@ -38,6 +38,7 @@ WHERE Name IN ('Mary Smith', 'Pat O\'Brien')
 - **Flexible input:** separate values with new lines, commas, semicolons or tabs. Values that are already in quotes work too.
 - **Safe quoting:** apostrophes and backslashes are escaped, and spaces inside values are kept.
 - **Duplicates removed:** exact duplicates are dropped, and the app shows how many.
+- **Tidy Layout:** puts each part of a one-line query on its own line (⇧⌘L).
 - **Colour coding:** keywords, objects, fields and values each have their own colour.
 - **Syntax hints:** common slips are pointed out as you type, like a missing comma, parenthesis or `AND`. When the fix is clear, the app shows it in green and you can apply it with ⌘↩.
 - **Length warning:** you're told when a query is over Salesforce's limit of 100,000 characters.
@@ -48,7 +49,7 @@ WHERE Name IN ('Mary Smith', 'Pat O\'Brien')
 ## Using the app
 
 1. Select a saved query, or press ⌘N to create one.
-2. Put `{variable}` in the template where the values should go, usually inside `IN ( )`.
+2. Put `{variable}` in the template where the values should go, usually inside `IN ( )`. If it goes missing, **Insert {variable}** puts it back.
 3. Paste your values.
 4. Click **Copy Query** or press ⇧⌘C.
 

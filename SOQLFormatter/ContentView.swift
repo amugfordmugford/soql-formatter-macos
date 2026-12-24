@@ -228,11 +228,21 @@ struct ContentView: View {
                 paneTitle("Template")
                 Spacer()
                 if !template.wrappedValue.contains(QueryBuilder.placeholder) {
-                    Button("Insert \(QueryBuilder.placeholder)", action: insertPlaceholder)
-                        .controlSize(.small)
+                    Button("Insert \(QueryBuilder.placeholder)") {
+                        template.wrappedValue = SOQLTemplate(template.wrappedValue).addingPlaceholder()
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.small)
+                    .help("Add the place where your values go")
                 }
+                Button("Tidy Layout") {
+                    template.wrappedValue = SOQLTemplate(template.wrappedValue).tidied()
+                }
+                .controlSize(.small)
+                .keyboardShortcut("l", modifiers: [.command, .shift])
+                .help("Put each part of the query on its own line (⇧⌘L)")
             }
-            SOQLEditor(text: template, label: "Template", identifier: SOQLEditor.templateIdentifier)
+            SOQLEditor(text: template, label: "Template")
                 .editorStyle()
                 .id(selectedID)
                 .frame(minHeight: 80, idealHeight: 110, maxHeight: 160)
@@ -407,16 +417,6 @@ struct ContentView: View {
 
     private func name(of id: SavedQuery.ID?) -> String {
         queries.first { $0.id == id }?.name ?? ""
-    }
-
-    /// Inserts at the cursor when the template is being edited, otherwise at the end.
-    private func insertPlaceholder() {
-        if let textView = NSApp.keyWindow?.firstResponder as? NSTextView,
-           textView.identifier == SOQLEditor.templateIdentifier {
-            textView.insertText(QueryBuilder.placeholder, replacementRange: textView.selectedRange())
-        } else {
-            template.wrappedValue += QueryBuilder.placeholder
-        }
     }
 
     /// The New Query button adds to the folder of the selected query.

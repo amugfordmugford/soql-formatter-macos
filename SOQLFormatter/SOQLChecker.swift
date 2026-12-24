@@ -451,7 +451,7 @@ nonisolated enum SOQLChecker {
         return end > start ? [.insert("'", at: end)] : []
     }
 
-    private static func isUnclosedString(_ token: Token) -> Bool {
+    static func isUnclosedString(_ token: Token) -> Bool {
         guard token.kind == .string else { return false }
         guard token.text.count > 1, token.text.last == "'" else { return true }
         // An odd number of backslashes means the last quote is escaped.
