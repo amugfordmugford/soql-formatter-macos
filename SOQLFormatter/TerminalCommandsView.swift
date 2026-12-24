@@ -13,6 +13,8 @@ struct TerminalCommandsView: View {
     let schema: SchemaLibrary
 
     @State private var orgName = ""
+    /// Where the project is on this Mac. It can differ between Macs, so it isn't synced.
+    @AppStorage("projectFolder") private var projectFolder = TerminalCommands.defaultFolder
 
     private var org: SchemaOrg? {
         schema.orgs.first { $0.name == orgName } ?? schema.orgs.first
@@ -22,6 +24,18 @@ struct TerminalCommandsView: View {
         let alias = org?.name ?? "my-org"
 
         Form {
+            Section {
+                LabeledContent {
+                    Button("Choose…", action: chooseProjectFolder)
+                } label: {
+                    Text("Project folder on this Mac")
+                    Text((projectFolder as NSString).abbreviatingWithTildeInPath)
+                }
+            } footer: {
+                Text("The commands below run in this folder. Choose the soql-formatter-macos folder you cloned from GitHub.")
+                    .foregroundStyle(.secondary)
+            }
+
             Section {
                 if schema.orgs.count > 1 {
                     Picker("Org", selection: Binding(get: { org?.name ?? "" }, set: { orgName = $0 })) {
@@ -34,13 +48,13 @@ struct TerminalCommandsView: View {
                     CommandRow(
                         title: "Get new fields",
                         detail: "Exports every object you've already imported for \(org.name) again.",
-                        command: TerminalCommands.export(org.objects.map(\.name), org: org.name)
+                        command: TerminalCommands.export(org.objects.map(\.name), org: org.name, folder: projectFolder)
                     )
                 }
                 CommandRow(
                     title: "Add objects",
                     detail: "Replace the names at the end with the API names of the objects you want, separated by spaces.",
-                    command: TerminalCommands.export(["Contact", "My_Object__c"], org: alias)
+                    command: TerminalCommands.export(["Contact", "My_Object__c"], org: alias, folder: projectFolder)
                 )
                 LabeledContent {
                     Button("Import Folder…") { chooseSchemaFolder(for: schema) }
@@ -79,7 +93,7 @@ struct TerminalCommandsView: View {
                 CommandRow(
                     title: "Create the zip",
                     detail: "Builds the app for Intel and Apple silicon, then saves SOQLFormatter.zip in iCloud Drive.",
-                    command: TerminalCommands.createZip
+                    command: TerminalCommands.createZip(folder: projectFolder)
                 )
             } header: {
                 Text("Install on Another Mac")
@@ -94,6 +108,17 @@ struct TerminalCommandsView: View {
         }
         .formStyle(.grouped)
         .frame(minWidth: 480, minHeight: 360)
+    }
+
+    private func chooseProjectFolder() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.prompt = "Choose"
+        panel.message = "Choose the soql-formatter-macos folder on this Mac."
+        if panel.runModal() == .OK, let folder = panel.url {
+            projectFolder = folder.path
+        }
     }
 }
 

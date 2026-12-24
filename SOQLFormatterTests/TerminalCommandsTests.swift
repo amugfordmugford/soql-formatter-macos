@@ -9,9 +9,17 @@ import XCTest
 final class TerminalCommandsTests: XCTestCase {
     func testExportListsEachObject() {
         XCTAssertEqual(
-            TerminalCommands.export(["Contact", "My_Object__c"], org: "my-org"),
+            TerminalCommands.export(["Contact", "My_Object__c"], org: "my-org", folder: "~/soql-formatter-macos"),
             "cd ~/soql-formatter-macos && ./scripts/export-fields.sh my-org Contact My_Object__c"
         )
+    }
+
+    func testFolderWithSpacesIsQuoted() {
+        XCTAssertEqual(
+            TerminalCommands.export(["Contact"], org: "my-org", folder: "/Users/me/GitHub Files/app"),
+            "cd '/Users/me/GitHub Files/app' && ./scripts/export-fields.sh my-org Contact"
+        )
+        XCTAssertTrue(TerminalCommands.createZip(folder: "~/My Apps/app").hasPrefix("cd ~/'My Apps/app' && "))
     }
 
     func testUnusualOrgNamesAreQuoted() {
@@ -22,6 +30,6 @@ final class TerminalCommandsTests: XCTestCase {
     }
 
     func testCommandsAreSingleLines() {
-        XCTAssertFalse(TerminalCommands.createZip.contains("\n"))
+        XCTAssertFalse(TerminalCommands.createZip(folder: "~/app").contains("\n"))
     }
 }
