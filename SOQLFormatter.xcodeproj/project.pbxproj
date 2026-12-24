@@ -6,11 +6,27 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXContainerItemProxy section */
+		CC77C1002EB9CE27003D7F52 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = CC77CBD72EB9CE27003D7F52 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = CC77CBDE2EB9CE27003D7F52;
+			remoteInfo = SOQLFormatter;
+		};
+/* End PBXContainerItemProxy section */
+
 /* Begin PBXFileReference section */
+		CC77C1012EB9CE27003D7F52 /* SOQLFormatterTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SOQLFormatterTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		CC77CBDF2EB9CE27003D7F52 /* SOQLFormatter.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SOQLFormatter.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
+		CC77C1022EB9CE27003D7F52 /* SOQLFormatterTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = SOQLFormatterTests;
+			sourceTree = "<group>";
+		};
 		CC77CBE12EB9CE27003D7F52 /* SOQLFormatter */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = SOQLFormatter;
@@ -19,6 +35,13 @@
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		CC77C1042EB9CE27003D7F52 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		CC77CBDC2EB9CE27003D7F52 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -33,6 +56,7 @@
 			isa = PBXGroup;
 			children = (
 				CC77CBE12EB9CE27003D7F52 /* SOQLFormatter */,
+				CC77C1022EB9CE27003D7F52 /* SOQLFormatterTests */,
 				CC77CBE02EB9CE27003D7F52 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -41,6 +65,7 @@
 			isa = PBXGroup;
 			children = (
 				CC77CBDF2EB9CE27003D7F52 /* SOQLFormatter.app */,
+				CC77C1012EB9CE27003D7F52 /* SOQLFormatterTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -48,6 +73,29 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		CC77C1062EB9CE27003D7F52 /* SOQLFormatterTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = CC77C10A2EB9CE27003D7F52 /* Build configuration list for PBXNativeTarget "SOQLFormatterTests" */;
+			buildPhases = (
+				CC77C1032EB9CE27003D7F52 /* Sources */,
+				CC77C1042EB9CE27003D7F52 /* Frameworks */,
+				CC77C1052EB9CE27003D7F52 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				CC77C1072EB9CE27003D7F52 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				CC77C1022EB9CE27003D7F52 /* SOQLFormatterTests */,
+			);
+			name = SOQLFormatterTests;
+			packageProductDependencies = (
+			);
+			productName = SOQLFormatterTests;
+			productReference = CC77C1012EB9CE27003D7F52 /* SOQLFormatterTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 		CC77CBDE2EB9CE27003D7F52 /* SOQLFormatter */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = CC77CBEF2EB9CE2A003D7F52 /* Build configuration list for PBXNativeTarget "SOQLFormatter" */;
@@ -78,8 +126,12 @@
 			attributes = {
 				BuildIndependentTargetsInParallel = 1;
 				LastSwiftUpdateCheck = 2600;
-				LastUpgradeCheck = 2600;
+				LastUpgradeCheck = 2630;
 				TargetAttributes = {
+					CC77C1062EB9CE27003D7F52 = {
+						CreatedOnToolsVersion = 26.0.1;
+						TestTargetID = CC77CBDE2EB9CE27003D7F52;
+					};
 					CC77CBDE2EB9CE27003D7F52 = {
 						CreatedOnToolsVersion = 26.0.1;
 					};
@@ -100,11 +152,19 @@
 			projectRoot = "";
 			targets = (
 				CC77CBDE2EB9CE27003D7F52 /* SOQLFormatter */,
+				CC77C1062EB9CE27003D7F52 /* SOQLFormatterTests */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		CC77C1052EB9CE27003D7F52 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		CC77CBDD2EB9CE27003D7F52 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -115,6 +175,13 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		CC77C1032EB9CE27003D7F52 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		CC77CBDB2EB9CE27003D7F52 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -124,7 +191,51 @@
 		};
 /* End PBXSourcesBuildPhase section */
 
+/* Begin PBXTargetDependency section */
+		CC77C1072EB9CE27003D7F52 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = CC77CBDE2EB9CE27003D7F52 /* SOQLFormatter */;
+			targetProxy = CC77C1002EB9CE27003D7F52 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
 /* Begin XCBuildConfiguration section */
+		CC77C1082EB9CE27003D7F52 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEAD_CODE_STRIPPING = YES;
+				DEVELOPMENT_TEAM = 8342T4M7FQ;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = ToastPhysics.SOQLFormatterTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/SOQLFormatter.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/SOQLFormatter";
+			};
+			name = Debug;
+		};
+		CC77C1092EB9CE27003D7F52 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEAD_CODE_STRIPPING = YES;
+				DEVELOPMENT_TEAM = 8342T4M7FQ;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = ToastPhysics.SOQLFormatterTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/SOQLFormatter.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/SOQLFormatter";
+			};
+			name = Release;
+		};
 		CC77CBED2EB9CE2A003D7F52 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -159,6 +270,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
+				DEAD_CODE_STRIPPING = YES;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = 8342T4M7FQ;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -184,6 +296,7 @@
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
 				SDKROOT = macosx;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 			};
@@ -223,6 +336,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
+				DEAD_CODE_STRIPPING = YES;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = 8342T4M7FQ;
 				ENABLE_NS_ASSERTIONS = NO;
@@ -241,6 +355,7 @@
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				SDKROOT = macosx;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_COMPILATION_MODE = wholemodule;
 			};
 			name = Release;
@@ -250,16 +365,19 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = SOQLFormatter.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 1;
+				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_TEAM = 8342T4M7FQ;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_PREVIEWS = YES;
-				ENABLE_USER_SELECTED_FILES = readonly;
+				ENABLE_USER_SELECTED_FILES = readwrite;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "Created by Andrew Mugford. Open source under the MIT License.";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
@@ -282,16 +400,19 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = SOQLFormatter.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 1;
+				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_TEAM = 8342T4M7FQ;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_PREVIEWS = YES;
-				ENABLE_USER_SELECTED_FILES = readonly;
+				ENABLE_USER_SELECTED_FILES = readwrite;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "Created by Andrew Mugford. Open source under the MIT License.";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
@@ -312,6 +433,15 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		CC77C10A2EB9CE27003D7F52 /* Build configuration list for PBXNativeTarget "SOQLFormatterTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				CC77C1082EB9CE27003D7F52 /* Debug */,
+				CC77C1092EB9CE27003D7F52 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 		CC77CBDA2EB9CE27003D7F52 /* Build configuration list for PBXProject "SOQLFormatter" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
