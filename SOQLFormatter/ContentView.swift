@@ -329,7 +329,9 @@ struct ContentView: View {
                 HStack(alignment: .firstTextBaseline) {
                     Label(problem.message, systemImage: "exclamationmark.triangle")
                         .foregroundStyle(.orange)
-                        .fixedSize(horizontal: false, vertical: true)
+                        // A limit, not fixedSize: that makes the window's minimum height enormous.
+                        .lineLimit(3)
+                        .help(problem.message)
                     if let remaining = problem.remaining {
                         Spacer(minLength: 0)
                         Button("Remove") { input = remaining.joined(separator: "\n") }
