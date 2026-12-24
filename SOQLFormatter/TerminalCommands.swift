@@ -24,11 +24,13 @@ nonisolated enum TerminalCommands {
     }
 
     /// Builds for Intel and Apple silicon. The old zip is replaced only if the build succeeds.
+    /// It builds outside the project, because iCloud adds file attributes in Documents that code signing rejects.
     static func createZip(folder: String) -> String {
-        let app = "build/Build/Products/Release/SOQLFormatter.app"
+        let build = "~/Library/Developer/SOQLFormatterBuild"
+        let app = "\(build)/Build/Products/Release/SOQLFormatter.app"
         let steps: [String] = [
             goTo(folder),
-            "xcodebuild -project SOQLFormatter.xcodeproj -scheme SOQLFormatter -configuration Release -destination 'generic/platform=macOS' -derivedDataPath build ARCHS='arm64 x86_64' ONLY_ACTIVE_ARCH=NO build",
+            "xcodebuild -project SOQLFormatter.xcodeproj -scheme SOQLFormatter -configuration Release -destination 'generic/platform=macOS' -derivedDataPath \(build) ARCHS='arm64 x86_64' ONLY_ACTIVE_ARCH=NO build",
             "lipo -archs \(app)/Contents/MacOS/SOQLFormatter",
             "ditto -c -k --keepParent \(app) ~/Library/Mobile\\ Documents/com~apple~CloudDocs/SOQLFormatter.zip",
             "echo 'Zip is ready in iCloud Drive'",

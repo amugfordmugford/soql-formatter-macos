@@ -29,6 +29,12 @@ final class TerminalCommandsTests: XCTestCase {
         XCTAssertEqual(TerminalCommands.quoted(""), "''")
     }
 
+    func testZipIsBuiltOutsideTheProject() {
+        let command = TerminalCommands.createZip(folder: "~/app")
+        XCTAssertTrue(command.contains("-derivedDataPath ~/Library/Developer/SOQLFormatterBuild "))
+        XCTAssertFalse(command.contains(" build/"))
+    }
+
     func testCommandsAreSingleLines() {
         XCTAssertFalse(TerminalCommands.createZip(folder: "~/app").contains("\n"))
     }
