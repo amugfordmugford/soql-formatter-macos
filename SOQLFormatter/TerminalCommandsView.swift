@@ -32,7 +32,7 @@ struct TerminalCommandsView: View {
                     Text((projectFolder as NSString).abbreviatingWithTildeInPath)
                 }
             } footer: {
-                Text("The commands below run in this folder. Choose the soql-formatter-macos folder you cloned from GitHub.")
+                Text("The commands below run in this folder. Choose the soql-formatter-macos folder you cloned from GitHub, and keep it outside iCloud Drive. It's separate from the sync folder in Settings.")
                     .foregroundStyle(.secondary)
             }
 
@@ -87,6 +87,24 @@ struct TerminalCommandsView: View {
                     detail: "Opens Salesforce in your browser.",
                     command: TerminalCommands.logIn(org: alias)
                 )
+            }
+
+            Section {
+                CommandRow(
+                    title: "Before you start",
+                    detail: "Gets the latest code from GitHub.",
+                    command: TerminalCommands.getLatestCode(folder: projectFolder)
+                )
+                CommandRow(
+                    title: "When you finish",
+                    detail: "Saves your changes and sends them to GitHub, so your other Mac can get them. Replace the description first.",
+                    command: TerminalCommands.saveChanges(folder: projectFolder)
+                )
+            } header: {
+                Text("Change the App's Code")
+            } footer: {
+                Text("If GitHub refuses the push because it has newer code, run the first command, then git push.")
+                    .foregroundStyle(.secondary)
             }
 
             Section {

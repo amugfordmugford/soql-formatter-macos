@@ -23,6 +23,14 @@ nonisolated enum TerminalCommands {
         ([goTo(folder), "&&", "./scripts/export-fields.sh", quoted(org)] + objects.map(quoted)).joined(separator: " ")
     }
 
+    static func getLatestCode(folder: String) -> String {
+        "\(goTo(folder)) && git pull"
+    }
+
+    static func saveChanges(folder: String) -> String {
+        "\(goTo(folder)) && git add -A && git commit -m 'Describe what you changed' && git push"
+    }
+
     /// Builds for Intel and Apple silicon. The old zip is replaced only if the build succeeds.
     /// It builds outside the project, because iCloud adds file attributes in Documents that code signing rejects.
     static func createZip(folder: String) -> String {

@@ -29,6 +29,14 @@ final class TerminalCommandsTests: XCTestCase {
         XCTAssertEqual(TerminalCommands.quoted(""), "''")
     }
 
+    func testCodeCommandsRunInTheProjectFolder() {
+        XCTAssertEqual(TerminalCommands.getLatestCode(folder: "~/app"), "cd ~/app && git pull")
+        XCTAssertEqual(
+            TerminalCommands.saveChanges(folder: "~/app"),
+            "cd ~/app && git add -A && git commit -m 'Describe what you changed' && git push"
+        )
+    }
+
     func testZipIsBuiltOutsideTheProject() {
         let command = TerminalCommands.createZip(folder: "~/app")
         XCTAssertTrue(command.contains("-derivedDataPath ~/Library/Developer/SOQLFormatterBuild "))
