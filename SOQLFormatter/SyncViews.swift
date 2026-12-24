@@ -104,5 +104,15 @@ private func serviceName(for folder: URL) -> String? {
     if path.contains("/Mobile Documents/") { return "iCloud Drive" }
     if path.contains("/OneDrive") { return "OneDrive" }
     if path.contains("/Dropbox") { return "Dropbox" }
-    return nil
+    // Other cloud services keep their folders here, and macOS can report those as cloud items too.
+    if path.contains("/CloudStorage/") { return nil }
+
+    // Desktop and Documents keep their normal paths when iCloud syncs them, so ask macOS.
+    let hasAccess = folder.startAccessingSecurityScopedResource()
+    defer {
+        if hasAccess {
+            folder.stopAccessingSecurityScopedResource()
+        }
+    }
+    return FileManager.default.isUbiquitousItem(at: folder) ? "iCloud Drive" : nil
 }
