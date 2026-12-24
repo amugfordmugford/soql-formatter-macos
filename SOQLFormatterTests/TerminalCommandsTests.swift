@@ -30,10 +30,10 @@ final class TerminalCommandsTests: XCTestCase {
     }
 
     func testCodeCommandsRunInTheProjectFolder() {
-        XCTAssertEqual(TerminalCommands.getLatestCode(folder: "~/app"), "cd ~/app && git pull")
+        XCTAssertEqual(TerminalCommands.getLatestCode(folder: "~/app"), "cd ~/app && git pull --rebase")
         XCTAssertEqual(
             TerminalCommands.saveChanges(folder: "~/app"),
-            "cd ~/app && git add -A && git commit -m 'Describe what you changed' && git push"
+            "cd ~/app && git add -A && git commit -m \"Describe what you changed\" && git push"
         )
     }
 

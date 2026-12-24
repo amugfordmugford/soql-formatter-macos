@@ -24,11 +24,11 @@ nonisolated enum TerminalCommands {
     }
 
     static func getLatestCode(folder: String) -> String {
-        "\(goTo(folder)) && git pull"
+        "\(goTo(folder)) && git pull --rebase"
     }
 
     static func saveChanges(folder: String) -> String {
-        "\(goTo(folder)) && git add -A && git commit -m 'Describe what you changed' && git push"
+        "\(goTo(folder)) && git add -A && git commit -m \"Describe what you changed\" && git push"
     }
 
     /// Builds for Intel and Apple silicon. The old zip is replaced only if the build succeeds.
