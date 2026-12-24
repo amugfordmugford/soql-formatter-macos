@@ -11,8 +11,6 @@ import Observation
 final class EditorCompletion {
     private(set) var items: [SOQLCompletion.Item] = []
     private(set) var selection = 0
-    /// Whether the arrow keys have been used, so Return can still start a new line otherwise.
-    private(set) var hasMoved = false
     /// Below the start of the word, measured from the editor's top left corner.
     private(set) var position = CGPoint.zero
 
@@ -25,7 +23,6 @@ final class EditorCompletion {
         self.items = items
         self.position = position
         selection = 0
-        hasMoved = false
     }
 
     func hide() {
@@ -37,12 +34,15 @@ final class EditorCompletion {
     func move(by offset: Int) {
         guard isShowing else { return }
         selection = (selection + offset + items.count) % items.count
-        hasMoved = true
+    }
+
+    var selectedItem: SOQLCompletion.Item? {
+        items.indices.contains(selection) ? items[selection] : nil
     }
 
     func acceptSelection() {
-        if items.indices.contains(selection) {
-            accept(items[selection])
+        if let selectedItem {
+            accept(selectedItem)
         }
     }
 }
@@ -76,7 +76,7 @@ struct CompletionList: View {
                 }
                 .buttonStyle(.plain)
             }
-            Text("Tab to insert, Esc to close")
+            Text("Return or Tab to insert, Esc to close")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .padding(.horizontal, 8)

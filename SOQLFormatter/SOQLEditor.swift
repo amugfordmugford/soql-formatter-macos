@@ -103,7 +103,10 @@ struct SOQLEditor: NSViewRepresentable {
             case #selector(NSResponder.insertTab(_:)):
                 completion.acceptSelection()
             case #selector(NSResponder.insertNewline(_:)):
-                guard completion.hasMoved else {
+                // Once the name is typed in full, Return starts a new line as usual.
+                if let range = completionRange, NSMaxRange(range) <= textView.string.utf16.count,
+                   let item = completion.selectedItem,
+                   (textView.string as NSString).substring(with: range).caseInsensitiveCompare(item.text) == .orderedSame {
                     completion.hide()
                     return false
                 }

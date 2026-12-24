@@ -41,7 +41,7 @@ WHERE Name IN ('Mary Smith', 'Pat O\'Brien')
 - **ID checks:** when you match against an ID field, the app points out values that aren't Salesforce IDs and IDs for the wrong object.
 - **Email checks:** when you match against an email field, incomplete addresses and likely typos like `gmial.com` are pointed out.
 - **Find Missing:** paste the results from Salesforce to see which of your values weren't returned (⇧⌘M).
-- **Suggestions:** object and field names appear as you type, if you've imported them. Press Tab to insert one, or use the arrow keys and Return.
+- **Suggestions:** object and field names appear as you type, if you've imported them. Press Return or Tab to insert one, and use the arrow keys to choose another.
 - **Tidy Layout:** puts each part of a one-line query on its own line (⇧⌘L).
 - **Colour coding:** keywords, objects, fields and values each have their own colour.
 - **Syntax hints:** common slips are pointed out as you type, like a missing comma, parenthesis or `AND`. When the fix is clear, the app shows it in green and you can apply it with ⌘↩.
