@@ -1,79 +1,94 @@
 # SOQL Formatter for macOS
 
-A lightweight macOS app that helps Salesforce users format long SOQL queries quickly and cleanly.  
-Ideal for admins, developers, and analysts who work with large lists of IDs or email addresses.
+A small Mac app that turns a pasted list of IDs, emails or names into a ready-to-run SOQL query. It's made for Salesforce admins, developers and analysts.
 
-## Download/Clone
+It works offline and never connects to Salesforce. You copy the finished query and run it wherever you like.
 
-- git clone https://github.com/amugfordmugford/soql-formatter-macos.git
-- demo video [https://youtu.be/hGoYUjisAVo](https://youtu.be/iAQJHiZZjVU)
-
-## Updates-v2
-- Keyboard shortcuts – ⌘F to format, ⌘C to copy query, ⌘N to clear input.
-- History panel – store last 10 formatted queries for quick recall.
-- Syntax highlighting – color-code keywords (SELECT, WHERE) for easier reading.
-- Button to insert ({variable}) into a query to save you from typing it in
-- General UI look and feel improvements.
-
-## Features
-
-- Automatically formats long SOQL `IN` clauses (e.g. email, ID lists)
-- Simple native macOS interface built with Swift and SwiftUI
-- Clipboard integration for fast copy/paste between Salesforce and your local tools
-- Offline use — no Salesforce connection required
+[Watch the demo video](https://youtu.be/iAQJHiZZjVU) (recorded in 2025, before the redesign)
 
 ## Example
 
-**Input**
-```
-SELECT Id, Email FROM Contact WHERE Email IN ('a@x.com','b@y.com','c@z.com')
-```
+**Template**
 
-**Formatted Output**
 ```
-SELECT Id, Email
-FROM Contact
-WHERE Email IN (
-  'a@x.com',
-  'b@y.com',
-  'c@z.com'
-)
+SELECT Id, Name, Email FROM Contact WHERE Name IN ({variable})
 ```
 
-## Build Instructions
+**Values**
 
-1. Clone this repository:
-   ```bash
-   git clone https://github.com/amugfordmugford/soql-formatter-macos.git
-   cd soql-formatter-macos
-   ```
+```
+Mary Smith
+Pat O'Brien
+Mary Smith
+```
 
-2. Open the project in Xcode:
-   ```bash
-   open SOQLFormatter.xcodeproj
-   ```
+**Result**
 
-3. Select your target (My Mac) and click **Run** or **Build**.
+```
+SELECT Id, Name, Email FROM Contact WHERE Name IN ('Mary Smith', 'Pat O\'Brien')
+```
 
-## Requirements
+## Features
 
-- macOS 26 or later  
-- Xcode 26 or later  
-- Swift 5.9+
+- **Live result:** the query updates as you type or paste.
+- **Flexible input:** separate values with new lines, commas, semicolons or tabs. Values that are already in quotes work too.
+- **Safe quoting:** apostrophes and backslashes are escaped, and spaces inside values are kept.
+- **Duplicates removed:** exact duplicates are dropped, and the app shows how many.
+- **Length warning:** you're told when a query is over Salesforce's limit of 100,000 characters.
+- **Saved queries:** templates save automatically, and you can group them into folders.
+- **Sync between Macs:** keep saved queries in a folder in iCloud Drive, Dropbox or OneDrive.
 
-## Roadmap
+## Using the app
 
-- Customizable indentation and line breaks  
-- Format validation for complex SOQL  
-- Syntax highlighting  
-- Command-line companion tool
+1. Select a saved query, or press ⌘N to create one.
+2. Put `{variable}` in the template where the values should go, usually inside `IN ( )`.
+3. Paste your values.
+4. Click **Copy Query** or press ⇧⌘C.
+
+Every value is treated as text and put in single quotes, so number and date fields aren't supported yet.
+
+To organize queries, right-click one and choose **Move to Folder**, or drag it onto a folder.
+
+## Syncing saved queries
+
+1. Click **Set up sync…** at the bottom of the sidebar, or open Settings (⌘,).
+2. Choose a folder in iCloud Drive, Dropbox or OneDrive.
+3. On your other Mac, wait for `SOQL Formatter Queries.json` to appear in that folder, then choose the same folder in the app.
+
+If the same query is changed on two Macs, the newest change wins. Use the same version of the app on each Mac.
+
+Only query names, templates and folder names are synced. The values you paste are never saved or synced, but anything you type directly into a template is.
+
+## Build and run
+
+You need macOS 26 or later and Xcode 26 or later.
+
+```bash
+git clone https://github.com/amugfordmugford/soql-formatter-macos.git
+cd soql-formatter-macos
+open SOQLFormatter.xcodeproj
+```
+
+In Xcode, choose your own team under **Signing & Capabilities**, then press ⌘R.
+
+To run the tests, press ⌘U or use:
+
+```bash
+xcodebuild test -project SOQLFormatter.xcodeproj -scheme SOQLFormatter -destination 'platform=macOS'
+```
+
+## Ideas for later
+
+- Recently used queries
+- Syntax highlighting
+- Splitting long lists into several queries
+- Unquoted output for numbers and dates
 
 ## License
 
-MIT License
+[MIT](LICENSE)
 
 ## Author
 
-**Andrew Mugford**  
-Certified Salesforce Administrator  
+**Andrew Mugford**, Certified Salesforce Administrator  
 GitHub: [@amugfordmugford](https://github.com/amugfordmugford)
