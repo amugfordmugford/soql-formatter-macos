@@ -46,7 +46,7 @@ nonisolated enum ResultComparison {
             return Decimal(string: value).map { "\($0)" } ?? value
         case .dateTime:
             return date(from: value).map { "\($0.timeIntervalSince1970)" } ?? value
-        case .text, .date, .boolean:
+        case .text, .email, .date, .boolean:
             // Salesforce ignores case when it compares text.
             return value.lowercased()
         }

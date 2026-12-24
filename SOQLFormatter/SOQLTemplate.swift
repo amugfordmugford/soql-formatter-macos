@@ -137,9 +137,13 @@ nonisolated struct SOQLTemplate {
         if let org, let object = filter.objectName, let field = org.field(filter.fieldName, on: object) {
             return field.valueStyle
         }
-        // Standard ID fields can be recognized by name, such as Id, AccountId and Account.Id.
-        let name = filter.fieldName.split(separator: ".").last ?? ""
-        return name.hasSuffix("Id") || name.caseInsensitiveCompare("Id") == .orderedSame ? .id : .text
+        // Without the field's type, go by names such as Id, AccountId, Email and Work_Email__c.
+        let name = String(filter.fieldName.split(separator: ".").last ?? "")
+        if name.hasSuffix("Id") || name.lowercased() == "id" {
+            return .id
+        }
+        let isEmail = name.lowercased().replacingOccurrences(of: "__c", with: "").hasSuffix("email")
+        return isEmail && name.lowercased() != "hasoptedoutofemail" ? .email : .text
     }
 
     /// Which object's IDs the filter field holds.

@@ -24,16 +24,20 @@ nonisolated enum QueryBuilderError: LocalizedError, Equatable {
 
 /// How values are written in the query. SOQL only allows quotes around text.
 nonisolated enum ValueStyle: Equatable {
-    case text, id, number, date, dateTime, boolean
+    case text, id, email, number, date, dateTime, boolean
 
     var isQuoted: Bool {
-        self == .text || self == .id
+        switch self {
+        case .text, .id, .email: true
+        case .number, .date, .dateTime, .boolean: false
+        }
     }
 
     var expected: String {
         switch self {
         case .text: "text"
         case .id: "Salesforce IDs"
+        case .email: "email addresses"
         case .number: "numbers like 1250.50"
         case .date: "dates like 2026-12-23"
         case .dateTime: "times like 2026-12-23T09:30:00Z"
@@ -44,8 +48,8 @@ nonisolated enum ValueStyle: Equatable {
     fileprivate func accepts(_ value: String) -> Bool {
         let pattern: String
         switch self {
-        // Unusual IDs only get a warning, in case the check is wrong.
-        case .text, .id: return true
+        // Unusual IDs and emails only get a warning, in case the check is wrong.
+        case .text, .id, .email: return true
         case .number: pattern = #"[+-]?[0-9]+(\.[0-9]+)?"#
         case .date: pattern = #"[0-9]{4}-[0-9]{2}-[0-9]{2}"#
         case .dateTime: pattern = #"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?(Z|[+-][0-9]{2}:?[0-9]{2})"#

@@ -68,6 +68,54 @@ final class ValueCheckTests: XCTestCase {
         XCTAssertNil(target("External_Id__c"))
     }
 
+    // MARK: - Emails
+
+    func testCompleteAddresses() {
+        for value in ["a@x.com", "ann.o'neil+news@mail.example.co.uk", "A_B@tyndale.ca", "x@example.museum"] {
+            XCTAssertTrue(EmailChecker.isComplete(value), value)
+        }
+        for value in [
+            "Email", "ann.example.com", "ann@gmail", "ann@gmail.", "ann@.com", "ann@x..com", "@x.com", "a@b@x.com",
+            "ann @gmail.com", "Ann Lee <ann@gmail.com>", "ann@gmail.c", "ann@10.0.0.1"
+        ] {
+            XCTAssertFalse(EmailChecker.isComplete(value), value)
+        }
+    }
+
+    func testSuggestsCommonDomains() {
+        func domain(_ address: String) -> String? { EmailChecker.suggestedDomain(for: address) }
+        XCTAssertEqual(domain("a@gmial.com"), "gmail.com")
+        XCTAssertEqual(domain("a@Gmail.con"), "gmail.com")
+        XCTAssertEqual(domain("a@hotmial.ca"), "hotmail.ca")
+        XCTAssertEqual(domain("a@yahoo.co"), "yahoo.com")
+        XCTAssertEqual(domain("a@mail.example.con"), "mail.example.com")
+        for address in ["a@gmail.com", "a@ymail.com", "a@mail.com", "a@yahoo.ca", "a@yahoo.co.uk", "a@hotmail.fr", "a@startup.co", "a@tyndale.ca"] {
+            XCTAssertNil(domain(address), address)
+        }
+    }
+
+    func testEmailProblems() {
+        XCTAssertEqual(EmailChecker.problems(in: ["a@x.com", "%@x.com"]), [])
+        XCTAssertEqual(EmailChecker.problems(in: ["Email", "a@x.com", "b@gmail", "c@gmial.com"]), [
+            ValueProblem(message: "2 values aren't complete email addresses, such as \"Email\".", remaining: ["a@x.com", "c@gmial.com"]),
+            ValueProblem(message: "Did you mean gmail.com in \"c@gmial.com\"?")
+        ])
+    }
+
+    func testChecksOnlySuitTheField() {
+        func problems(_ field: String, _ value: String) -> Int {
+            let template = SOQLTemplate("SELECT Id FROM Contact WHERE \(field) IN ({variable})")
+            return ValueChecker.problems(in: [value], for: template, org: nil).count
+        }
+        XCTAssertEqual(problems("Email", "ann@gmail"), 1)
+        XCTAssertEqual(problems("Work_Email__c", "ann@gmail"), 1)
+        XCTAssertEqual(problems("Account.PersonEmail", "ann@gmail"), 1)
+        XCTAssertEqual(problems("Id", "ann@gmail.com"), 1)
+        for field in ["Name", "Phone", "HasOptedOutOfEmail", "EmailBouncedReason", "External_Id__c"] {
+            XCTAssertEqual(problems(field, "ann@gmail"), 0, field)
+        }
+    }
+
     // MARK: - Missing values
 
     private func missing(_ values: [String], _ results: String, _ style: ValueStyle = .text) -> [String] {

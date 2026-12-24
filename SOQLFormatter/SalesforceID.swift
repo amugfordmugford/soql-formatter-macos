@@ -70,6 +70,21 @@ nonisolated struct ValueProblem: Equatable {
     let message: String
     /// The values without the ones that caused the problem, or nil if there's no clear fix.
     var remaining: [String]?
+
+    static func shortened(_ value: String) -> String {
+        value.count > 40 ? value.prefix(40) + "…" : value
+    }
+}
+
+/// Picks the check that suits the filter field. Values for other fields aren't checked.
+nonisolated enum ValueChecker {
+    static func problems(in values: [String], for template: SOQLTemplate, org: SchemaOrg?) -> [ValueProblem] {
+        switch template.valueStyle(in: org) {
+        case .id: IDChecker.problems(in: values, target: template.idTarget(in: org))
+        case .email: EmailChecker.problems(in: values)
+        case .text, .number, .date, .dateTime, .boolean: []
+        }
+    }
 }
 
 /// Finds pasted values that are unlikely to match anything in an ID field.
@@ -88,8 +103,8 @@ nonisolated enum IDChecker {
         var problems: [ValueProblem] = []
         if let example = invalid.first {
             let message = invalid.count == 1
-                ? "\"\(shortened(example))\" isn't a Salesforce ID."
-                : "\(invalid.count.formatted()) values aren't Salesforce IDs, such as \"\(shortened(example))\"."
+                ? "\"\(ValueProblem.shortened(example))\" isn't a Salesforce ID."
+                : "\(invalid.count.formatted()) values aren't Salesforce IDs, such as \"\(ValueProblem.shortened(example))\"."
             problems.append(ValueProblem(message: message, remaining: valid.isEmpty ? nil : valid.map(\.value)))
         }
 
@@ -124,9 +139,5 @@ nonisolated enum IDChecker {
 
     private static func count(_ number: Int, _ noun: String) -> String {
         "\(number.formatted()) \(noun)\(number == 1 ? "" : "s")"
-    }
-
-    private static func shortened(_ value: String) -> String {
-        value.count > 30 ? value.prefix(30) + "…" : value
     }
 }

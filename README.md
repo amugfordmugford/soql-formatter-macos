@@ -39,6 +39,7 @@ WHERE Name IN ('Mary Smith', 'Pat O\'Brien')
 - **Safe quoting:** apostrophes and backslashes are escaped, and spaces inside values are kept.
 - **Duplicates removed:** exact duplicates are dropped, and the app shows how many. The 15- and 18-character forms of an ID count as the same record.
 - **ID checks:** when you match against an ID field, the app points out values that aren't Salesforce IDs and IDs for the wrong object.
+- **Email checks:** when you match against an email field, incomplete addresses and likely typos like `gmial.com` are pointed out.
 - **Find Missing:** paste the results from Salesforce to see which of your values weren't returned (⇧⌘M).
 - **Suggestions:** object and field names appear as you type, if you've imported them. Press Tab to insert one, or use the arrow keys and Return.
 - **Tidy Layout:** puts each part of a one-line query on its own line (⇧⌘L).

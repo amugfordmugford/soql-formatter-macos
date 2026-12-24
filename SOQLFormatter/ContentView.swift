@@ -437,7 +437,7 @@ struct ContentView: View {
             let parsed = SOQLTemplate(selectedQuery.query)
             let style = parsed.valueStyle(in: currentOrg)
             let built = try QueryBuilder.build(template: selectedQuery.query, input: input, style: style)
-            let problems = style == .id ? IDChecker.problems(in: built.values, target: parsed.idTarget(in: currentOrg)) : []
+            let problems = ValueChecker.problems(in: built.values, for: parsed, org: currentOrg)
             return Output(built: built, valueProblems: problems)
         } catch {
             return Output(message: error.localizedDescription)
