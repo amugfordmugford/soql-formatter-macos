@@ -8,217 +8,517 @@
 import SwiftUI
 import AppKit
 
-struct SavedQuery: Identifiable, Codable {
-    let id: UUID
-    var name: String
-    var query: String
-}
-
 struct ContentView: View {
-    @State private var savedQueries: [SavedQuery] = []
-    @State private var selectedQueryIndex = 0
-    @State private var currentQuery = ""
-    @State private var newQueryName = ""
-    @State private var variableInput = ""
-    @State private var formattedQuery = ""
-    @State private var errorMessage: String?
-    @State private var showDeleteConfirmation = false
-    @State private var showCopiedAlert = false
-    
+    let library: QueryLibrary
+
+    @State private var selectedID: SavedQuery.ID?
+    @State private var input = ""
+
+    @State private var renamingID: SavedQuery.ID?
+    @State private var isRenaming = false
+    @State private var draftName = ""
+
+    @State private var deletingID: SavedQuery.ID?
+    @State private var isConfirmingDelete = false
+
+    @State private var folderPrompt: FolderPrompt?
+    @State private var isNamingFolder = false
+    @State private var draftFolderName = ""
+
+    /// Collapsed folder names, one per line. Kept on this Mac only.
+    @AppStorage("collapsedFolders") private var collapsedFolders = ""
+
+    @State private var didCopy = false
+    @State private var copyResetTask: Task<Void, Never>?
+
+    @FocusState private var isTemplateFocused: Bool
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            // App title
-            Text("SOQLFormatter created by Andrew Mugford. Open Source.")
-                .font(.largeTitle)
-                .fontWeight(.bold)
-                .padding(.horizontal)
-                .padding(.top)
-            
-            Divider()
-            
-            // Picker for saved queries
-            HStack {
-                Picker("Saved Query", selection: $selectedQueryIndex) {
-                    ForEach(0..<savedQueries.count, id: \.self) { index in
-                        Text(savedQueries[index].name)
+        let output = makeOutput()
+
+        NavigationSplitView {
+            sidebar
+                .navigationSplitViewColumnWidth(min: 170, ideal: 210, max: 320)
+        } detail: {
+            detail(output)
+                .navigationTitle(selectedQuery?.name ?? "SOQL Formatter")
+                .toolbar {
+                    ToolbarItem(placement: .primaryAction) {
+                        copyButton(output.built)
                     }
                 }
-                .pickerStyle(MenuPickerStyle())
-                .onChange(of: selectedQueryIndex) {
-                    if savedQueries.indices.contains(selectedQueryIndex) {
-                        currentQuery = savedQueries[selectedQueryIndex].query
-                    }
-                }
-                
-                Button("Delete") {
-                    showDeleteConfirmation = true
-                }
-                .disabled(savedQueries.isEmpty)
-                .alert("Delete Query?", isPresented: $showDeleteConfirmation) {
-                    Button("Cancel", role: .cancel) { }
-                    Button("Delete", role: .destructive) {
-                        deleteSelectedQuery()
-                    }
-                } message: {
-                    if savedQueries.indices.contains(selectedQueryIndex) {
-                        Text("Are you sure you want to delete '\(savedQueries[selectedQueryIndex].name)'?")
-                    } else {
-                        Text("Are you sure you want to delete this query?")
-                    }
-                }
-            }
-            .padding(.horizontal)
-            
-            // Add / Update query controls
-            HStack {
-                TextField("New Query Name", text: $newQueryName)
-                    .textFieldStyle(RoundedBorderTextFieldStyle())
-                    .frame(width: 250)
-                
-                Button("Add New") {
-                    guard !newQueryName.isEmpty else { return }
-                    let newQuery = SavedQuery(id: UUID(), name: newQueryName, query: currentQuery)
-                    savedQueries.append(newQuery)
-                    selectedQueryIndex = savedQueries.count - 1
-                    newQueryName = ""
-                    saveQueries()
-                }
-                
-                Button("Update Current") {
-                    if savedQueries.indices.contains(selectedQueryIndex) {
-                        savedQueries[selectedQueryIndex].query = currentQuery
-                        saveQueries()
-                    }
-                }
-                .disabled(savedQueries.isEmpty)
-            }
-            .padding(.horizontal)
-            
-            // SOQL template editor
-            Text("SOQL Template:")
-                .font(.headline)
-                .padding(.horizontal)
-            TextEditor(text: $currentQuery)
-                .font(.system(.body, design: .monospaced))
-                .frame(minHeight: 120)
-                .border(Color.gray.opacity(0.3))
-                .padding(.horizontal)
-            
-            // Variable input section
-            Text("Paste in variable (such as email address or ID). One per line or comma separated:")
-                .font(.headline)
-                .padding(.horizontal)
-            TextEditor(text: $variableInput)
-                .font(.system(.body, design: .monospaced))
-                .frame(minHeight: 120)
-                .border(Color.gray.opacity(0.3))
-                .padding(.horizontal)
-            
-            // Format button
-            HStack {
-                Spacer()
-                Button("Format SOQL") {
-                    formatQuery()
-                }
-                Spacer()
-            }
-            .padding(.horizontal)
-            
-            if let errorMessage {
-                Text(errorMessage)
-                    .foregroundStyle(.red)
-                    .padding(.horizontal)
-            }
-            
-            // Formatted query output
-            Text("Formatted Query:")
-                .font(.headline)
-                .padding(.horizontal)
-            TextEditor(text: $formattedQuery)
-                .font(.system(.body, design: .monospaced))
-                .frame(minHeight: 200)
-                .border(Color.gray.opacity(0.3))
-                .padding(.horizontal)
-            
-            // Copy to clipboard button
-            HStack {
-                Spacer()
-                Button("Copy to Clipboard") {
-                    copyToClipboard(formattedQuery)
-                    showCopiedAlert = true
-                }
-                .disabled(formattedQuery.isEmpty)
-                Spacer()
-            }
-            .padding(.bottom)
-            .alert("Copied!", isPresented: $showCopiedAlert) {
-                Button("OK", role: .cancel) { }
-            } message: {
-                Text("The formatted SOQL query has been copied to your clipboard.")
-            }
-            
-            Spacer()
         }
+        .frame(minWidth: 760, minHeight: 480)
         .onAppear {
-            savedQueries = loadQueries()
-            if !savedQueries.isEmpty {
-                currentQuery = savedQueries[selectedQueryIndex].query
+            if selectedID == nil {
+                selectedID = sidebarQueries.first?.id
             }
         }
-        .padding()
-        .frame(minWidth: 700, minHeight: 800)
+        .onChange(of: queries) {
+            // Sync can remove the selected query.
+            if selectedQuery == nil {
+                selectedID = sidebarQueries.first?.id
+            }
+        }
+        .task {
+            // Pick up changes from other devices while the app is open.
+            while !Task.isCancelled {
+                library.sync()
+                try? await Task.sleep(for: .seconds(30))
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            library.sync()
+        }
+        .alert("Name This Query", isPresented: $isRenaming) {
+            TextField("Name", text: $draftName)
+            Button("Save", action: finishRenaming)
+            Button("Cancel", role: .cancel) { }
+        }
+        .alert(folderPrompt?.title ?? "", isPresented: $isNamingFolder) {
+            TextField("Folder name", text: $draftFolderName)
+            Button("Save", action: finishNamingFolder)
+            Button("Cancel", role: .cancel) { }
+        }
+        .confirmationDialog(
+            "Delete \"\(name(of: deletingID))\"?",
+            isPresented: $isConfirmingDelete
+        ) {
+            Button("Delete", role: .destructive, action: deleteQuery)
+            Button("Cancel", role: .cancel) { }
+        } message: {
+            Text("This can't be undone.")
+        }
     }
-    
-    // MARK: - Delete helper
-    func deleteSelectedQuery() {
-        if savedQueries.indices.contains(selectedQueryIndex) {
-            savedQueries.remove(at: selectedQueryIndex)
-            saveQueries()
-            if savedQueries.isEmpty {
-                currentQuery = ""
+
+    // MARK: - Sidebar
+
+    private var sidebar: some View {
+        List(selection: $selectedID) {
+            Section("Saved Queries") {
+                ForEach(queries.filter { $0.folder == nil }) { query in
+                    queryRow(query)
+                }
+                ForEach(QueryFolders.names(in: queries), id: \.self) { folder in
+                    DisclosureGroup(isExpanded: isExpanded(folder)) {
+                        ForEach(queries.filter { $0.folder == folder }) { query in
+                            queryRow(query)
+                        }
+                    } label: {
+                        folderRow(folder)
+                    }
+                }
+            }
+        }
+        .safeAreaInset(edge: .bottom) {
+            SyncStatusView(library: library)
+        }
+        .onDeleteCommand {
+            if let selectedID {
+                startDeleting(selectedID)
+            }
+        }
+        .toolbar {
+            ToolbarItem {
+                Button(action: addQuery) {
+                    Label("New Query", systemImage: "plus")
+                }
+                .keyboardShortcut("n")
+                .help("New query (⌘N)")
+            }
+        }
+    }
+
+    private func queryRow(_ query: SavedQuery) -> some View {
+        Text(query.name)
+            .lineLimit(1)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+            .tag(query.id)
+            .draggable(query.id.uuidString)
+            .dropDestination(for: String.self) { items, _ in
+                drop(items, into: query.folder)
+            } isTargeted: { _ in }
+            .contextMenu {
+                Button("Rename…") { startRenaming(query.id) }
+                Button("Duplicate") { duplicate(query) }
+                Menu("Move to Folder") {
+                    ForEach(QueryFolders.names(in: queries).filter { $0 != query.folder }, id: \.self) { folder in
+                        Button(folder) { move(query.id, to: folder) }
+                    }
+                    Divider()
+                    Button("New Folder…") { startNamingFolder(.create(query.id)) }
+                }
+                if query.folder != nil {
+                    Button("Remove from Folder") { move(query.id, to: nil) }
+                }
+                Divider()
+                Button("Delete…", role: .destructive) { startDeleting(query.id) }
+            }
+    }
+
+    private func folderRow(_ folder: String) -> some View {
+        Label(folder, systemImage: "folder")
+            .lineLimit(1)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+            .dropDestination(for: String.self) { items, _ in
+                drop(items, into: folder)
+            } isTargeted: { _ in }
+            .contextMenu {
+                Button("New Query in Folder") { addQuery(in: folder) }
+                Button("Rename Folder…") { startNamingFolder(.rename(folder)) }
+                Divider()
+                Button("Remove Folder, Keep Queries") { library.removeFolder(folder) }
+            }
+    }
+
+    // MARK: - Detail
+
+    @ViewBuilder
+    private func detail(_ output: Output) -> some View {
+        if selectedQuery == nil {
+            ContentUnavailableView {
+                Label("No Query Selected", systemImage: "doc.text.magnifyingglass")
+            } description: {
+                Text("Select a saved query or create a new one.")
+            } actions: {
+                Button("New Query", action: addQuery)
+            }
+        } else {
+            VStack(alignment: .leading, spacing: 16) {
+                templatePane
+                HStack(alignment: .top, spacing: 16) {
+                    valuesPane
+                    resultPane(output)
+                }
+                statusLine(output)
+            }
+            .padding(20)
+        }
+    }
+
+    private var templatePane: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                paneTitle("Template")
+                Spacer()
+                if !template.wrappedValue.contains(QueryBuilder.placeholder) {
+                    Button("Insert \(QueryBuilder.placeholder)", action: insertPlaceholder)
+                        .controlSize(.small)
+                }
+            }
+            TextEditor(text: template)
+                .focused($isTemplateFocused)
+                .editorStyle()
+                .id(selectedID)
+                .frame(minHeight: 80, idealHeight: 110, maxHeight: 160)
+                .accessibilityLabel("Template")
+        }
+    }
+
+    private var valuesPane: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                paneTitle("Values")
+                Spacer()
+                if !input.isEmpty {
+                    Button("Clear") { input = "" }
+                        .controlSize(.small)
+                }
+            }
+            .frame(height: 20)
+            TextEditor(text: $input)
+                .editorStyle()
+                .overlay(alignment: .topLeading) {
+                    if input.isEmpty {
+                        hint("Paste IDs, emails or names, one per line or separated by commas.")
+                    }
+                }
+                .accessibilityLabel("Values")
+        }
+    }
+
+    private func resultPane(_ output: Output) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            paneTitle("Result")
+                .frame(height: 20)
+            // A constant binding keeps the text selectable but not editable.
+            TextEditor(text: .constant(output.built?.query ?? ""))
+                .editorStyle()
+                .overlay(alignment: .topLeading) {
+                    if let message = output.message {
+                        hint(message)
+                    }
+                }
+                .accessibilityLabel("Result")
+        }
+    }
+
+    @ViewBuilder
+    private func statusLine(_ output: Output) -> some View {
+        Group {
+            if let built = output.built {
+                if built.query.count > QueryBuilder.maximumLength {
+                    Label(
+                        "\(built.query.count.formatted()) characters is over Salesforce's limit of \(QueryBuilder.maximumLength.formatted()). Use fewer values.",
+                        systemImage: "exclamationmark.triangle.fill"
+                    )
+                    .foregroundStyle(.orange)
+                } else {
+                    Text(summary(of: built))
+                        .foregroundStyle(.secondary)
+                }
             } else {
-                selectedQueryIndex = 0
-                currentQuery = savedQueries[0].query
+                Text(" ")
             }
         }
+        .font(.callout)
+        .lineLimit(1)
     }
-    
-    // MARK: - Formatting
-    func formatQuery() {
+
+    private func copyButton(_ built: BuiltQuery?) -> some View {
+        Button {
+            if let built {
+                copy(built.query)
+            }
+        } label: {
+            Label(didCopy ? "Copied" : "Copy Query", systemImage: didCopy ? "checkmark" : "doc.on.doc")
+                .labelStyle(.titleAndIcon)
+        }
+        .buttonStyle(.borderedProminent)
+        .keyboardShortcut("c", modifiers: [.command, .shift])
+        .help("Copy the result (⇧⌘C)")
+        .disabled(built == nil)
+    }
+
+    private func paneTitle(_ title: String) -> some View {
+        Text(title)
+            .font(.headline)
+    }
+
+    private func hint(_ text: String) -> some View {
+        Text(text)
+            .foregroundStyle(.secondary)
+            .padding(12)
+            .allowsHitTesting(false)
+    }
+
+    // MARK: - Output
+
+    private struct Output {
+        var built: BuiltQuery?
+        var message: String?
+    }
+
+    private func makeOutput() -> Output {
+        guard let selectedQuery else { return Output() }
         do {
-            formattedQuery = try QueryBuilder.build(template: currentQuery, input: variableInput)
-            errorMessage = nil
+            return Output(built: try QueryBuilder.build(template: selectedQuery.query, input: input))
         } catch {
-            // Clear the old result so it can't be copied by mistake.
-            formattedQuery = ""
-            errorMessage = error.localizedDescription
+            return Output(message: error.localizedDescription)
         }
     }
-    
-    // MARK: - Clipboard helper
-    func copyToClipboard(_ text: String) {
+
+    private func summary(of built: BuiltQuery) -> String {
+        var parts = ["\(built.valueCount.formatted()) \(built.valueCount == 1 ? "value" : "values")"]
+        if built.duplicateCount > 0 {
+            parts.append("\(built.duplicateCount.formatted()) \(built.duplicateCount == 1 ? "duplicate" : "duplicates") removed")
+        }
+        parts.append("\(built.query.count.formatted()) characters")
+        return parts.joined(separator: "  ·  ")
+    }
+
+    private func copy(_ text: String) {
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
         pasteboard.setString(text, forType: .string)
-    }
-    
-    // MARK: - Persistence
-    func saveQueries() {
-        if let data = try? JSONEncoder().encode(savedQueries) {
-            UserDefaults.standard.set(data, forKey: "savedQueries")
+
+        didCopy = true
+        copyResetTask?.cancel()
+        copyResetTask = Task {
+            try? await Task.sleep(for: .seconds(1.5))
+            if !Task.isCancelled {
+                didCopy = false
+            }
         }
     }
-    
-    func loadQueries() -> [SavedQuery] {
-        if let data = UserDefaults.standard.data(forKey: "savedQueries"),
-           let decoded = try? JSONDecoder().decode([SavedQuery].self, from: data) {
-            return decoded
+
+    // MARK: - Saved queries
+
+    private var queries: [SavedQuery] {
+        library.queries
+    }
+
+    private var selectedQuery: SavedQuery? {
+        queries.first { $0.id == selectedID }
+    }
+
+    /// Edits go straight into the selected query, which is then autosaved.
+    private var template: Binding<String> {
+        let id = selectedID
+        return Binding(
+            get: { queries.first { $0.id == id }?.query ?? "" },
+            set: { newValue in
+                if let id {
+                    library.update(id, query: newValue)
+                }
+            }
+        )
+    }
+
+    private func name(of id: SavedQuery.ID?) -> String {
+        queries.first { $0.id == id }?.name ?? ""
+    }
+
+    /// Inserts at the cursor when the template is being edited, otherwise at the end.
+    private func insertPlaceholder() {
+        if isTemplateFocused, let textView = NSApp.keyWindow?.firstResponder as? NSTextView {
+            textView.insertText(QueryBuilder.placeholder, replacementRange: textView.selectedRange())
         } else {
-            // Default starter queries
-            return [
-                SavedQuery(id: UUID(), name: "Contacts by Email", query: "SELECT Id, Name, Email FROM Contact WHERE Email IN ({variable})"),
-                SavedQuery(id: UUID(), name: "Leads by ID", query: "SELECT Id, Name, Company FROM Lead WHERE Id IN ({variable})")
-            ]
+            template.wrappedValue += QueryBuilder.placeholder
         }
     }
+
+    /// The New Query button adds to the folder of the selected query.
+    private func addQuery() {
+        addQuery(in: selectedQuery?.folder)
+    }
+
+    private func addQuery(in folder: String?) {
+        let id = library.add(in: folder)
+        expand(folder)
+        selectedID = id
+        startRenaming(id)
+    }
+
+    private func duplicate(_ query: SavedQuery) {
+        selectedID = library.duplicate(query)
+    }
+
+    private func startRenaming(_ id: SavedQuery.ID) {
+        renamingID = id
+        draftName = name(of: id)
+        isRenaming = true
+    }
+
+    private func finishRenaming() {
+        let newName = draftName.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !newName.isEmpty, let renamingID {
+            library.rename(renamingID, to: newName)
+        }
+    }
+
+    private func startDeleting(_ id: SavedQuery.ID) {
+        deletingID = id
+        isConfirmingDelete = true
+    }
+
+    private func deleteQuery() {
+        guard let deletingID, let index = sidebarQueries.firstIndex(where: { $0.id == deletingID }) else { return }
+        let wasSelected = deletingID == selectedID
+        library.delete(deletingID)
+        if wasSelected {
+            let remaining = sidebarQueries
+            selectedID = remaining.isEmpty ? nil : remaining[min(index, remaining.count - 1)].id
+        }
+    }
+
+    // MARK: - Folders
+
+    private enum FolderPrompt {
+        case create(SavedQuery.ID)
+        case rename(String)
+
+        var title: String {
+            switch self {
+            case .create: "New Folder"
+            case .rename: "Rename Folder"
+            }
+        }
+    }
+
+    private var sidebarQueries: [SavedQuery] {
+        QueryFolders.sidebarOrder(queries)
+    }
+
+    private func startNamingFolder(_ prompt: FolderPrompt) {
+        folderPrompt = prompt
+        if case .rename(let folder) = prompt {
+            draftFolderName = folder
+        } else {
+            draftFolderName = ""
+        }
+        isNamingFolder = true
+    }
+
+    private func finishNamingFolder() {
+        switch folderPrompt {
+        case .create(let id):
+            if let name = QueryFolders.resolve(draftFolderName, in: queries) {
+                move(id, to: name)
+            }
+        case .rename(let folder):
+            // Leave this folder out, so changing only the case of its name works.
+            let others = queries.filter { $0.folder != folder }
+            if let name = QueryFolders.resolve(draftFolderName, in: others) {
+                library.renameFolder(folder, to: name)
+            }
+        case nil:
+            break
+        }
+    }
+
+    private func move(_ id: SavedQuery.ID, to folder: String?) {
+        library.move(id, to: folder)
+        expand(folder)
+    }
+
+    private func drop(_ items: [String], into folder: String?) -> Bool {
+        let ids = items.compactMap(UUID.init(uuidString:)).filter { id in
+            queries.contains { $0.id == id }
+        }
+        for id in ids {
+            move(id, to: folder)
+        }
+        return !ids.isEmpty
+    }
+
+    private func isExpanded(_ folder: String) -> Binding<Bool> {
+        Binding(
+            get: { !collapsedFolders.components(separatedBy: "\n").contains(folder) },
+            set: { expanded in
+                var names = collapsedFolders.components(separatedBy: "\n").filter { !$0.isEmpty && $0 != folder }
+                if !expanded {
+                    names.append(folder)
+                }
+                collapsedFolders = names.joined(separator: "\n")
+            }
+        )
+    }
+
+    private func expand(_ folder: String?) {
+        if let folder {
+            isExpanded(folder).wrappedValue = true
+        }
+    }
+}
+
+private extension View {
+    /// Shared look for the three text areas.
+    func editorStyle() -> some View {
+        self
+            .font(.system(.body, design: .monospaced))
+            .scrollContentBackground(.hidden)
+            .padding(8)
+            .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
+            .overlay {
+                RoundedRectangle(cornerRadius: 8)
+                    .strokeBorder(Color(nsColor: .separatorColor))
+            }
+    }
+}
+
+#Preview {
+    ContentView(library: QueryLibrary())
 }

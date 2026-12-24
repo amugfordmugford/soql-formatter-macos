@@ -6,16 +6,26 @@
 //
 
 import SwiftUI
-import CoreData
 
 @main
 struct SOQLFormatterApp: App {
-    let persistenceController = PersistenceController.shared
+    @State private var library = QueryLibrary()
+
+    init() {
+        // Curly quotes and long dashes are invalid in SOQL, so stop macOS from inserting them.
+        UserDefaults.standard.set(false, forKey: "NSAutomaticQuoteSubstitutionEnabled")
+        UserDefaults.standard.set(false, forKey: "NSAutomaticDashSubstitutionEnabled")
+    }
 
     var body: some Scene {
-        WindowGroup {
-            ContentView()
-                .environment(\.managedObjectContext, persistenceController.container.viewContext)
+        // One window only: two windows would overwrite each other's autosaved queries.
+        Window("SOQL Formatter", id: "main") {
+            ContentView(library: library)
+        }
+        .defaultSize(width: 960, height: 640)
+
+        Settings {
+            SyncSettingsView(library: library)
         }
     }
 }

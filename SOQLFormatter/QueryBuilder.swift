@@ -19,13 +19,22 @@ nonisolated enum QueryBuilderError: LocalizedError, Equatable {
     }
 }
 
+nonisolated struct BuiltQuery: Equatable {
+    let query: String
+    let valueCount: Int
+    let duplicateCount: Int
+}
+
 /// Turns a pasted list of values into a SOQL query.
 nonisolated enum QueryBuilder {
     static let placeholder = "{variable}"
     static let valuesPerLine = 10
+    /// Salesforce rejects longer SOQL statements.
+    static let maximumLength = 100_000
 
     /// Replaces every placeholder in the template with the quoted, escaped values.
-    static func build(template: String, input: String) throws -> String {
+    /// Exact duplicates are dropped; the first of each is kept in order.
+    static func build(template: String, input: String) throws -> BuiltQuery {
         guard template.contains(placeholder) else {
             throw QueryBuilderError.missingPlaceholder
         }
@@ -33,7 +42,13 @@ nonisolated enum QueryBuilder {
         guard !values.isEmpty else {
             throw QueryBuilderError.noValues
         }
-        return template.replacingOccurrences(of: placeholder, with: valueList(values))
+        var seen = Set<String>()
+        let unique = values.filter { seen.insert($0).inserted }
+        return BuiltQuery(
+            query: template.replacingOccurrences(of: placeholder, with: valueList(unique)),
+            valueCount: unique.count,
+            duplicateCount: values.count - unique.count
+        )
     }
 
     /// Splits on new lines, commas, semicolons and tabs. Spaces inside a value are kept.

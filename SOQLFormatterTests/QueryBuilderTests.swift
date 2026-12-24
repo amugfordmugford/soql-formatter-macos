@@ -44,12 +44,12 @@ final class QueryBuilderTests: XCTestCase {
 
     func testDoesNotEscapeTwice() throws {
         let query = try QueryBuilder.build(template: "{variable}", input: #"'O\'Brien'"#)
-        XCTAssertEqual(query, #"'O\'Brien'"#)
+        XCTAssertEqual(query.query, #"'O\'Brien'"#)
     }
 
     func testBuildsQuery() throws {
         let query = try QueryBuilder.build(template: template, input: "Mary Smith\nPat Lee")
-        XCTAssertEqual(query, "SELECT Id FROM Contact WHERE Name IN ('Mary Smith', 'Pat Lee')")
+        XCTAssertEqual(query.query, "SELECT Id FROM Contact WHERE Name IN ('Mary Smith', 'Pat Lee')")
     }
 
     func testKeepsClausesAfterPlaceholder() throws {
@@ -57,13 +57,18 @@ final class QueryBuilderTests: XCTestCase {
             template: "SELECT Id FROM Contact WHERE Id IN ({variable}) ORDER BY Name LIMIT 10",
             input: "001A"
         )
-        XCTAssertEqual(query, "SELECT Id FROM Contact WHERE Id IN ('001A') ORDER BY Name LIMIT 10")
+        XCTAssertEqual(query.query, "SELECT Id FROM Contact WHERE Id IN ('001A') ORDER BY Name LIMIT 10")
     }
 
     func testStartsNewLineAfterTenValues() throws {
         let input = (1...11).map(String.init).joined(separator: ",")
         let query = try QueryBuilder.build(template: "{variable}", input: input)
-        XCTAssertEqual(query, "'1', '2', '3', '4', '5', '6', '7', '8', '9', '10',\n'11'")
+        XCTAssertEqual(query.query, "'1', '2', '3', '4', '5', '6', '7', '8', '9', '10',\n'11'")
+    }
+
+    func testRemovesDuplicatesInOrder() throws {
+        let built = try QueryBuilder.build(template: "{variable}", input: "b\na\nb\nB")
+        XCTAssertEqual(built, BuiltQuery(query: "'b', 'a', 'B'", valueCount: 3, duplicateCount: 1))
     }
 
     func testNoValuesThrows() {
