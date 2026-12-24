@@ -27,7 +27,7 @@ struct SOQLFormatterApp: App {
         .commands {
             CommandGroup(replacing: .help) {
                 TerminalCommandsButton()
-                    .keyboardShortcut("?")
+                    .keyboardShortcut("t")
             }
         }
 
