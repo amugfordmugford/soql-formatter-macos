@@ -40,6 +40,25 @@ final class SOQLTemplateTests: XCTestCase {
         XCTAssertEqual(SOQLTemplate("SELECT Id FROM Contact").removing("Id"), "SELECT Id FROM Contact")
     }
 
+    func testAddsFirstField() {
+        XCTAssertEqual(SOQLTemplate("SELECT FROM Contact").adding("Name"), "SELECT Name FROM Contact")
+    }
+
+    func testChangesObject() throws {
+        let contact = try XCTUnwrap(org.object("Contact"))
+        let account = try XCTUnwrap(org.object("Account"))
+        XCTAssertEqual(
+            SOQLTemplate("SELECT Id, Name, Owner.Name, Birthdate FROM Contact WHERE Id IN ({variable})").from(account),
+            "SELECT Id, Owner.Name FROM Account WHERE Id IN ({variable})"
+        )
+        XCTAssertEqual(SOQLTemplate("SELECT Name FROM Contact").from(account), "SELECT Id FROM Account")
+        XCTAssertEqual(SOQLTemplate("SELECT Id FROM ").from(contact), "SELECT Id FROM Contact ")
+        XCTAssertEqual(SOQLTemplate("SELECT Id FROM WHERE Id = 'a'").from(contact), "SELECT Id FROM Contact WHERE Id = 'a'")
+        XCTAssertEqual(SOQLTemplate("SELECT Id").from(contact), "SELECT Id\nFROM Contact")
+        XCTAssertEqual(SOQLTemplate("SELECT Id WHERE Name = 'A'").from(contact), "SELECT Id\nFROM Contact\nWHERE Name = 'A'")
+        XCTAssertEqual(SOQLTemplate("").from(contact), "SELECT Id, Name\nFROM Contact\nWHERE Id IN ({variable})")
+    }
+
     func testFindsFilterField() {
         XCTAssertEqual(SOQLTemplate("SELECT Id FROM Contact WHERE Email NOT IN ({variable})").filter?.fieldName, "Email")
         XCTAssertEqual(SOQLTemplate("SELECT Id FROM Contact WHERE Birthdate >= {variable}").filter?.fieldName, "Birthdate")

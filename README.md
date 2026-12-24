@@ -11,7 +11,9 @@ It works offline and never connects to Salesforce. You copy the finished query a
 **Template**
 
 ```
-SELECT Id, Name, Email FROM Contact WHERE Name IN ({variable})
+SELECT Id, Name, Email
+FROM Contact
+WHERE Name IN ({variable})
 ```
 
 **Values**
@@ -25,7 +27,9 @@ Mary Smith
 **Result**
 
 ```
-SELECT Id, Name, Email FROM Contact WHERE Name IN ('Mary Smith', 'Pat O\'Brien')
+SELECT Id, Name, Email
+FROM Contact
+WHERE Name IN ('Mary Smith', 'Pat O\'Brien')
 ```
 
 ## Features
@@ -34,6 +38,7 @@ SELECT Id, Name, Email FROM Contact WHERE Name IN ('Mary Smith', 'Pat O\'Brien')
 - **Flexible input:** separate values with new lines, commas, semicolons or tabs. Values that are already in quotes work too.
 - **Safe quoting:** apostrophes and backslashes are escaped, and spaces inside values are kept.
 - **Duplicates removed:** exact duplicates are dropped, and the app shows how many.
+- **Colour coding:** keywords, objects, fields and values each have their own colour.
 - **Syntax hints:** common slips are pointed out as you type, like a missing comma, parenthesis or `AND`. When the fix is clear, the app shows it in green and you can apply it with ⌘↩.
 - **Length warning:** you're told when a query is over Salesforce's limit of 100,000 characters.
 - **Salesforce field names:** import objects from the Salesforce CLI to pick fields from a list, catch misspelled ones and leave numbers and dates unquoted.
@@ -64,7 +69,7 @@ You need the [Salesforce CLI](https://developer.salesforce.com/tools/salesforcec
 
 3. In the app, click **Import Folder…** in the Fields panel and choose the folder the script names.
 
-Click a field to add it to the query or remove it. Right-click one to filter by it. Run the export and import again when fields change in Salesforce.
+Choose the object in the **From** menu to see its fields. Click a field to add it to the query or remove it. Right-click one to filter by it. Run the export and import again when fields change in Salesforce.
 
 ## Syncing saved queries
 
@@ -97,7 +102,6 @@ xcodebuild test -project SOQLFormatter.xcodeproj -scheme SOQLFormatter -destinat
 ## Ideas for later
 
 - Recently used queries
-- Syntax highlighting
 - Splitting long lists into several queries
 - Field suggestions while typing
 

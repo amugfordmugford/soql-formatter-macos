@@ -80,8 +80,8 @@ nonisolated enum QueryStore {
 
     private static var starterQueries: [SavedQuery] {
         [
-            SavedQuery(id: UUID(), name: "Contacts by Email", query: "SELECT Id, Name, Email FROM Contact WHERE Email IN ({variable})"),
-            SavedQuery(id: UUID(), name: "Leads by ID", query: "SELECT Id, Name, Company FROM Lead WHERE Id IN ({variable})")
+            SavedQuery(id: UUID(), name: "Contacts by Email", query: "SELECT Id, Name, Email\nFROM Contact\nWHERE Email IN ({variable})"),
+            SavedQuery(id: UUID(), name: "Leads by ID", query: "SELECT Id, Name, Company\nFROM Lead\nWHERE Id IN ({variable})")
         ]
     }
 }

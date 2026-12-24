@@ -19,7 +19,7 @@ struct FieldsPanel: View {
 
         VStack(spacing: 0) {
             if let org = schema.selectedOrg {
-                header(parsed)
+                header(parsed, org)
                 Divider()
                 if let objectName = parsed.objectName, let object = org.object(objectName) {
                     fieldList(object, parsed)
@@ -47,15 +47,42 @@ struct FieldsPanel: View {
         }
     }
 
-    private func header(_ parsed: SOQLTemplate) -> some View {
+    private func header(_ parsed: SOQLTemplate, _ org: SchemaOrg) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             if schema.orgs.count > 1 {
                 OrgPicker(schema: schema)
             }
+            objectPicker(parsed, org)
             TextField("Search fields", text: $search)
                 .textFieldStyle(.roundedBorder)
         }
         .padding(10)
+    }
+
+    /// Sets the object after FROM, which decides the fields listed below.
+    private func objectPicker(_ parsed: SOQLTemplate, _ org: SchemaOrg) -> some View {
+        let imported = parsed.objectName.flatMap { org.object($0) }
+        return Picker("From", selection: Binding(
+            get: { imported?.name ?? parsed.objectName ?? "" },
+            set: { name in
+                if let object = org.object(name) {
+                    template = parsed.from(object)
+                    search = ""
+                }
+            }
+        )) {
+            if imported == nil {
+                if let name = parsed.objectName {
+                    Text("\(name) (not imported)").tag(name)
+                } else {
+                    Text("Choose an object").tag("")
+                }
+            }
+            ForEach(org.objects) { object in
+                Text(object.label).tag(object.name)
+            }
+        }
+        .help("The object to query")
     }
 
     private func fieldList(_ object: SchemaObject, _ parsed: SOQLTemplate) -> some View {
@@ -120,9 +147,9 @@ struct FieldsPanel: View {
             Label(name ?? "No Object", systemImage: "questionmark.square.dashed")
         } description: {
             if let name {
-                Text("\(name) hasn't been imported for \(org.name).")
+                Text("\(name) hasn't been imported for \(org.name). Choose another object above, or import it.")
             } else {
-                Text("Add a FROM clause to the template to see that object's fields.")
+                Text("Choose an object above to see its fields.")
             }
         } actions: {
             Button("Import Folder…") { chooseSchemaFolder(for: schema) }

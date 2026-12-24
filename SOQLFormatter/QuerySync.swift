@@ -70,7 +70,7 @@ nonisolated enum QuerySync {
         var result = document
         result.queries.removeAll { query in
             other.queries.contains {
-                $0.id != query.id && $0.name == query.name && $0.query == query.query
+                $0.id != query.id && $0.name == query.name && isSameQuery($0.query, query.query)
             }
         }
         return result
@@ -102,6 +102,11 @@ nonisolated enum QuerySync {
     }
 
     // MARK: - Helpers
+
+    /// Ignores spacing, because earlier versions wrote the starter queries on one line.
+    private static func isSameQuery(_ first: String, _ second: String) -> Bool {
+        first.split(whereSeparator: \.isWhitespace) == second.split(whereSeparator: \.isWhitespace)
+    }
 
     private static func mergeFile(at url: URL, with local: SyncDocument, isFirstSync: Bool) throws -> SyncDocument {
         guard let remote = try read(url) else {

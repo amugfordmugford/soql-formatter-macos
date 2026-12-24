@@ -28,12 +28,25 @@ nonisolated struct SOQLTemplate {
 
     let tokens: [Token]
 
+    /// Where the SELECT and FROM keywords end, and where the object name is.
+    private let selectEnd: String.Index?
+    private let fromEnd: String.Index?
+    private let objectRange: Range<String.Index>?
+
     init(_ text: String) {
         self.text = text
-        tokens = Self.tokenize(text)
+        let tokens = Self.tokenize(text)
+        self.tokens = tokens
         let select = tokens.firstIndex { $0.depth == 0 && $0.isWord("SELECT") }
         let from = tokens.firstIndex { $0.depth == 0 && $0.isWord("FROM") }
+        selectEnd = select.map { tokens[$0].range.upperBound }
+        fromEnd = from.map { tokens[$0].range.upperBound }
         objectName = Self.object(after: from, in: tokens)
+        if let from, objectName != nil {
+            objectRange = tokens[from + 1].range
+        } else {
+            objectRange = nil
+        }
         if let select, let from, select < from {
             selected = Self.selectedFields(in: tokens[(select + 1)..<from])
         } else {
@@ -57,8 +70,14 @@ nonisolated struct SOQLTemplate {
     }
 
     func adding(_ field: String) -> String {
-        guard !selects(field), let last = selected.last else { return text }
+        guard !selects(field) else { return text }
         var result = text
+        guard let last = selected.last else {
+            if let selectEnd {
+                result.insert(contentsOf: " \(field)", at: selectEnd)
+            }
+            return result
+        }
         result.insert(contentsOf: ", \(field)", at: last.range.upperBound)
         return result
     }
@@ -71,6 +90,36 @@ nonisolated struct SOQLTemplate {
             result.removeSubrange(selected[0].range.lowerBound..<selected[1].range.lowerBound)
         } else {
             result.removeSubrange(selected[index - 1].range.upperBound..<selected[index].range.upperBound)
+        }
+        return result
+    }
+
+    /// Points the query at another object. Selected fields that the new object doesn't have are dropped.
+    func from(_ object: SchemaObject) -> String {
+        if tokens.isEmpty {
+            return Self.starter(object: object.name, filterField: "Id", nameField: object.field("Name")?.name)
+        }
+        var result = text
+        if let objectRange {
+            result.replaceSubrange(objectRange, with: object.name)
+        } else if let fromEnd {
+            result.insert(contentsOf: " \(object.name)", at: fromEnd)
+        } else if let filterStart = tokens.first(where: { $0.depth == 0 && $0.isWord("WHERE") })?.range.lowerBound {
+            result = text[..<filterStart].trimmingCharacters(in: .whitespacesAndNewlines)
+                + "\nFROM \(object.name)\n" + text[filterStart...]
+        } else {
+            result = result.trimmingCharacters(in: .whitespacesAndNewlines) + "\nFROM \(object.name)"
+        }
+
+        for name in SOQLTemplate(result).selected.compactMap(\.name)
+        where !name.contains(".") && object.field(name) == nil {
+            let current = SOQLTemplate(result)
+            if current.selected.count > 1 {
+                result = current.removing(name)
+            } else if let only = current.selected.first {
+                // SELECT can't be left empty.
+                result.replaceSubrange(only.range, with: "Id")
+            }
         }
         return result
     }
@@ -208,6 +257,8 @@ nonisolated struct SOQLTemplate {
 
     private static func object(after from: Int?, in tokens: [Token]) -> String? {
         guard let from, from + 1 < tokens.count, tokens[from + 1].kind == .word else { return nil }
+        // In `FROM WHERE …` the object hasn't been filled in yet.
+        if ["WHERE", "WITH", "GROUP", "ORDER", "LIMIT"].contains(where: { tokens[from + 1].isWord($0) }) { return nil }
         return String(tokens[from + 1].text)
     }
 

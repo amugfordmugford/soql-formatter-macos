@@ -36,7 +36,7 @@ final class QueryLibrary {
         let query = SavedQuery(
             id: UUID(),
             name: name,
-            query: template ?? "SELECT Id FROM Contact WHERE Id IN (\(QueryBuilder.placeholder))",
+            query: template ?? SOQLTemplate.starter(object: "Contact", filterField: "Id", nameField: nil),
             modified: Date(),
             folder: folder
         )

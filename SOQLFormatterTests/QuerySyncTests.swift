@@ -92,6 +92,14 @@ final class QuerySyncTests: XCTestCase {
         XCTAssertEqual(result.version, SyncDocument.currentVersion)
     }
 
+    func testFirstSyncIgnoresLineBreaksWhenMatching() throws {
+        let oneLine = SavedQuery(id: UUID(), name: "Starter", query: "SELECT Id FROM Lead")
+        let threeLines = SavedQuery(id: UUID(), name: "Starter", query: "SELECT Id\nFROM Lead")
+        _ = try QuerySync.exchange(SyncDocument(queries: [oneLine]), in: folder, isFirstSync: true)
+        let joined = try QuerySync.exchange(SyncDocument(queries: [threeLines]), in: folder, isFirstSync: true)
+        XCTAssertEqual(joined.queries, [oneLine])
+    }
+
     func testUnreadableFileIsNotOverwritten() throws {
         let file = folder.appendingPathComponent(QuerySync.fileName)
         let damaged = Data("not json".utf8)

@@ -35,8 +35,6 @@ struct ContentView: View {
     @State private var didCopy = false
     @State private var copyResetTask: Task<Void, Never>?
 
-    @FocusState private var isTemplateFocused: Bool
-
     var body: some View {
         let output = makeOutput()
 
@@ -234,12 +232,10 @@ struct ContentView: View {
                         .controlSize(.small)
                 }
             }
-            TextEditor(text: template)
-                .focused($isTemplateFocused)
+            SOQLEditor(text: template, label: "Template", identifier: SOQLEditor.templateIdentifier)
                 .editorStyle()
                 .id(selectedID)
                 .frame(minHeight: 80, idealHeight: 110, maxHeight: 160)
-                .accessibilityLabel("Template")
             ForEach(problems.prefix(3), id: \.message) { problem in
                 Label(problem.message, systemImage: "exclamationmark.triangle")
                     .font(.callout)
@@ -286,15 +282,13 @@ struct ContentView: View {
         VStack(alignment: .leading, spacing: 6) {
             paneTitle("Result")
                 .frame(height: 20)
-            // A constant binding keeps the text selectable but not editable.
-            TextEditor(text: .constant(output.built?.query ?? ""))
+            SOQLEditor(text: .constant(output.built?.query ?? ""), label: "Result", isEditable: false)
                 .editorStyle()
                 .overlay(alignment: .topLeading) {
                     if let message = output.message {
                         hint(message)
                     }
                 }
-                .accessibilityLabel("Result")
         }
     }
 
@@ -417,7 +411,8 @@ struct ContentView: View {
 
     /// Inserts at the cursor when the template is being edited, otherwise at the end.
     private func insertPlaceholder() {
-        if isTemplateFocused, let textView = NSApp.keyWindow?.firstResponder as? NSTextView {
+        if let textView = NSApp.keyWindow?.firstResponder as? NSTextView,
+           textView.identifier == SOQLEditor.templateIdentifier {
             textView.insertText(QueryBuilder.placeholder, replacementRange: textView.selectedRange())
         } else {
             template.wrappedValue += QueryBuilder.placeholder
