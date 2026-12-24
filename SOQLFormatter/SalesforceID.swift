@@ -82,7 +82,7 @@ nonisolated enum ValueChecker {
         switch template.valueStyle(in: org) {
         case .id: IDChecker.problems(in: values, target: template.idTarget(in: org))
         case .email: EmailChecker.problems(in: values)
-        case .text, .number, .date, .dateTime, .boolean: []
+        case .text, .phone, .number, .date, .dateTime, .boolean: []
         }
     }
 }

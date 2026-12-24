@@ -77,6 +77,14 @@ final class QueryBuilderTests: XCTestCase {
         }
     }
 
+    func testQueryWithoutPlaceholderIsUsedAsItIs() throws {
+        let built = try QueryBuilder.build(template: "SELECT Id FROM Contact WHERE CreatedDate = TODAY\n", input: " \n")
+        XCTAssertEqual(built, BuiltQuery(query: "SELECT Id FROM Contact WHERE CreatedDate = TODAY", values: [], duplicateCount: 0))
+        XCTAssertThrowsError(try QueryBuilder.build(template: " \n", input: "")) { error in
+            XCTAssertEqual(error as? QueryBuilderError, .emptyTemplate)
+        }
+    }
+
     func testMissingPlaceholderThrows() {
         XCTAssertThrowsError(try QueryBuilder.build(template: "SELECT Id FROM Contact", input: "001A")) { error in
             XCTAssertEqual(error as? QueryBuilderError, .missingPlaceholder)

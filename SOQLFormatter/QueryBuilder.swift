@@ -6,16 +6,19 @@
 import Foundation
 
 nonisolated enum QueryBuilderError: LocalizedError, Equatable {
+    case emptyTemplate
     case noValues
     case missingPlaceholder
     case invalidValue(String, ValueStyle)
 
     var errorDescription: String? {
         switch self {
+        case .emptyTemplate:
+            return "Write a query in the template."
         case .noValues:
             return "Paste at least one value to build the query."
         case .missingPlaceholder:
-            return "Add {variable} to the template where the values should go, for example: WHERE Id IN ({variable})"
+            return "Add {variable} to the template where the values should go, for example: WHERE Id IN ({variable}). Or clear the values to copy the query as it is."
         case .invalidValue(let value, let style):
             return "The filter field needs \(style.expected), but the list includes \"\(value)\"."
         }
@@ -24,11 +27,11 @@ nonisolated enum QueryBuilderError: LocalizedError, Equatable {
 
 /// How values are written in the query. SOQL only allows quotes around text.
 nonisolated enum ValueStyle: Equatable {
-    case text, id, email, number, date, dateTime, boolean
+    case text, id, email, phone, number, date, dateTime, boolean
 
     var isQuoted: Bool {
         switch self {
-        case .text, .id, .email: true
+        case .text, .id, .email, .phone: true
         case .number, .date, .dateTime, .boolean: false
         }
     }
@@ -38,6 +41,7 @@ nonisolated enum ValueStyle: Equatable {
         case .text: "text"
         case .id: "Salesforce IDs"
         case .email: "email addresses"
+        case .phone: "phone numbers"
         case .number: "numbers like 1250.50"
         case .date: "dates like 2026-12-23"
         case .dateTime: "times like 2026-12-23T09:30:00Z"
@@ -49,7 +53,7 @@ nonisolated enum ValueStyle: Equatable {
         let pattern: String
         switch self {
         // Unusual IDs and emails only get a warning, in case the check is wrong.
-        case .text, .id, .email: return true
+        case .text, .id, .email, .phone: return true
         case .number: pattern = #"[+-]?[0-9]+(\.[0-9]+)?"#
         case .date: pattern = #"[0-9]{4}-[0-9]{2}-[0-9]{2}"#
         case .dateTime: pattern = #"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?(Z|[+-][0-9]{2}:?[0-9]{2})"#
@@ -61,7 +65,7 @@ nonisolated enum ValueStyle: Equatable {
 
 nonisolated struct BuiltQuery: Equatable {
     let query: String
-    /// The values without duplicates, as they were pasted.
+    /// The values without duplicates, as they were pasted. Empty for a query that doesn't use any.
     let values: [String]
     let duplicateCount: Int
 
@@ -77,26 +81,43 @@ nonisolated enum QueryBuilder {
 
     /// Replaces every placeholder in the template with the quoted, escaped values.
     /// Exact duplicates are dropped; the first of each is kept in order. The 15- and 18-character
-    /// forms of an ID count as duplicates.
-    static func build(template: String, input: String, style: ValueStyle = .text) throws -> BuiltQuery {
-        guard template.contains(placeholder) else {
-            throw QueryBuilderError.missingPlaceholder
-        }
+    /// forms of an ID count as duplicates, and so does one phone number written in different ways.
+    ///
+    /// A template without a placeholder is used as it is, unless there are values with nowhere to go.
+    /// With `matchesPhoneFormats`, each phone number is included in several common formats.
+    static func build(
+        template: String,
+        input: String,
+        style: ValueStyle = .text,
+        matchesPhoneFormats: Bool = false
+    ) throws -> BuiltQuery {
         let values = parseValues(input)
+        guard template.contains(placeholder) else {
+            let query = template.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !query.isEmpty else { throw QueryBuilderError.emptyTemplate }
+            guard values.isEmpty else { throw QueryBuilderError.missingPlaceholder }
+            return BuiltQuery(query: query, values: [], duplicateCount: 0)
+        }
         guard !values.isEmpty else {
             throw QueryBuilderError.noValues
         }
         var seen = Set<String>()
         let unique = values.filter { value in
-            let id = style == .id ? SalesforceID.canonical(value) : nil
-            return seen.insert(id ?? value).inserted
+            let key: String?
+            switch style {
+            case .id: key = SalesforceID.canonical(value)
+            case .phone: key = PhoneNumber.canonical(value)
+            default: key = nil
+            }
+            return seen.insert(key ?? value).inserted
         }
         // Unquoted values go into the query as they are, so each one must match its type.
         if let invalid = unique.first(where: { !style.accepts($0) }) {
             throw QueryBuilderError.invalidValue(invalid, style)
         }
+        let written = style == .phone && matchesPhoneFormats ? unique.flatMap(PhoneNumber.formats) : unique
         return BuiltQuery(
-            query: template.replacingOccurrences(of: placeholder, with: valueList(unique, style: style)),
+            query: template.replacingOccurrences(of: placeholder, with: valueList(written, style: style)),
             values: unique,
             duplicateCount: values.count - unique.count
         )

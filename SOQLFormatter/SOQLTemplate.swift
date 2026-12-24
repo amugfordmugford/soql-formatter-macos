@@ -19,6 +19,8 @@ nonisolated struct SOQLTemplate {
         let range: Range<String.Index>
         /// The object being filtered. In a subquery this isn't the main object.
         let objectName: String?
+        /// Whether the values go in a list, as in `IN ({variable})`, where there can be more than one.
+        let isList: Bool
     }
 
     let text: String
@@ -137,13 +139,16 @@ nonisolated struct SOQLTemplate {
         if let org, let object = filter.objectName, let field = org.field(filter.fieldName, on: object) {
             return field.valueStyle
         }
-        // Without the field's type, go by names such as Id, AccountId, Email and Work_Email__c.
+        // Without the field's type, go by names such as Id, AccountId, Work_Email__c and MobilePhone.
         let name = String(filter.fieldName.split(separator: ".").last ?? "")
         if name.hasSuffix("Id") || name.lowercased() == "id" {
             return .id
         }
-        let isEmail = name.lowercased().replacingOccurrences(of: "__c", with: "").hasSuffix("email")
-        return isEmail && name.lowercased() != "hasoptedoutofemail" ? .email : .text
+        let plainName = name.lowercased().replacingOccurrences(of: "__c", with: "")
+        if plainName.hasSuffix("email"), plainName != "hasoptedoutofemail" {
+            return .email
+        }
+        return plainName.hasSuffix("phone") || plainName == "fax" ? .phone : .text
     }
 
     /// Which object's IDs the filter field holds.
@@ -323,7 +328,8 @@ nonisolated struct SOQLTemplate {
         index -= 1
         guard index >= 0 else { return nil }
 
-        if tokens[index].isSymbol("(") {
+        let isList = tokens[index].isSymbol("(")
+        if isList {
             index -= 1
             guard index >= 0, tokens[index].isWord("IN") else { return nil }
             index -= 1
@@ -353,6 +359,6 @@ nonisolated struct SOQLTemplate {
                 break
             }
         }
-        return Filter(fieldName: String(field.text), range: field.range, objectName: objectName)
+        return Filter(fieldName: String(field.text), range: field.range, objectName: objectName, isList: isList)
     }
 }

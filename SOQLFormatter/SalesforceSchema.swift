@@ -20,6 +20,7 @@ nonisolated struct SchemaField: Codable, Equatable, Identifiable {
         switch type {
         case "id", "reference": .id
         case "email": .email
+        case "phone": .phone
         case "int", "long", "double", "currency", "percent": .number
         case "date": .date
         case "datetime": .dateTime

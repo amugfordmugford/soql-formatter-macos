@@ -111,9 +111,58 @@ final class ValueCheckTests: XCTestCase {
         XCTAssertEqual(problems("Work_Email__c", "ann@gmail"), 1)
         XCTAssertEqual(problems("Account.PersonEmail", "ann@gmail"), 1)
         XCTAssertEqual(problems("Id", "ann@gmail.com"), 1)
-        for field in ["Name", "Phone", "HasOptedOutOfEmail", "EmailBouncedReason", "External_Id__c"] {
+        for field in ["Name", "Phone", "Fax", "HasOptedOutOfEmail", "EmailBouncedReason", "External_Id__c"] {
             XCTAssertEqual(problems(field, "ann@gmail"), 0, field)
         }
+    }
+
+    // MARK: - Phone numbers
+
+    func testIgnoresPhoneFormatting() {
+        for value in ["4165551234", "(416) 555-1234", "416.555.1234", "+1 416 555 1234", "1-416-555-1234", " 416-555-1234 "] {
+            XCTAssertEqual(PhoneNumber.canonical(value), "4165551234", value)
+        }
+        XCTAssertEqual(PhoneNumber.canonical("+44 20 7946 0958"), "+442079460958")
+        XCTAssertEqual(PhoneNumber.canonical("+45 1234 5678"), "+4512345678")
+        for value in ["Phone", "555-12", "416-555-1234 x22", "ann@x.com"] {
+            XCTAssertNil(PhoneNumber.canonical(value), value)
+        }
+    }
+
+    func testAddsOtherPhoneFormats() throws {
+        let formats = PhoneNumber.formats(of: "416.555.1234")
+        XCTAssertEqual(formats.first, "416.555.1234")
+        XCTAssertEqual(formats.count, 7)
+        XCTAssertEqual(Set(formats).count, 7)
+        XCTAssertTrue(formats.contains("(416) 555-1234"))
+        XCTAssertEqual(PhoneNumber.formats(of: "+44 20 7946 0958"), ["+44 20 7946 0958"])
+        XCTAssertEqual(PhoneNumber.formats(of: "416-555-1234 x22"), ["416-555-1234 x22"])
+
+        let input = "4165551234\n(416) 555-1234"
+        let plain = try QueryBuilder.build(template: "{variable}", input: input, style: .phone)
+        XCTAssertEqual(plain.query, "'4165551234'")
+        let all = try QueryBuilder.build(template: "{variable}", input: input, style: .phone, matchesPhoneFormats: true)
+        XCTAssertEqual(all.values, ["4165551234"])
+        XCTAssertEqual(all.duplicateCount, 1)
+        XCTAssertTrue(all.query.hasPrefix("'4165551234', '(416) 555-1234'"))
+    }
+
+    func testRecognizesPhoneFields() {
+        func template(_ filter: String) -> SOQLTemplate { SOQLTemplate("SELECT Id FROM Contact WHERE \(filter)") }
+        for field in ["Phone", "MobilePhone", "Work_Phone__c", "Account.Fax"] {
+            XCTAssertEqual(template("\(field) IN ({variable})").valueStyle(in: nil), .phone, field)
+        }
+        XCTAssertEqual(template("HasOptedOutOfFax = {variable}").valueStyle(in: nil), .text)
+        // One value can't be written several ways after an equals sign.
+        XCTAssertEqual(template("Phone NOT IN ({variable})").filter?.isList, true)
+        XCTAssertEqual(template("Phone = {variable}").filter?.isList, false)
+    }
+
+    func testFindsMissingPhoneNumbers() {
+        XCTAssertEqual(
+            missing(["4165551234", "905 555 0000"], "Id,Phone\n003,(416) 555-1234\n004,(905) 555-0001", .phone),
+            ["905 555 0000"]
+        )
     }
 
     // MARK: - Missing values

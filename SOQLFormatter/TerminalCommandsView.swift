@@ -123,6 +123,13 @@ struct TerminalCommandsView: View {
                 """)
                 .foregroundStyle(.secondary)
             }
+
+            Section("About This Copy") {
+                LabeledContent("Version", value: AppVersion.number)
+                if let date = AppVersion.buildDate {
+                    LabeledContent("Built", value: date.formatted(date: .abbreviated, time: .shortened))
+                }
+            }
         }
         .formStyle(.grouped)
         .frame(minWidth: 480, minHeight: 360)
@@ -137,6 +144,19 @@ struct TerminalCommandsView: View {
         if panel.runModal() == .OK, let folder = panel.url {
             projectFolder = folder.path
         }
+    }
+}
+
+/// Identifies this copy of the app, so you can check that each Mac has the same one.
+private enum AppVersion {
+    static var number: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "Unknown"
+    }
+
+    /// When the app was built. Copying and unzipping the app keep this date.
+    static var buildDate: Date? {
+        let values = try? Bundle.main.executableURL?.resourceValues(forKeys: [.contentModificationDateKey])
+        return values?.contentModificationDate
     }
 }
 

@@ -40,6 +40,7 @@ WHERE Name IN ('Mary Smith', 'Pat O\'Brien')
 - **Duplicates removed:** exact duplicates are dropped, and the app shows how many. The 15- and 18-character forms of an ID count as the same record.
 - **ID checks:** when you match against an ID field, the app points out values that aren't Salesforce IDs and IDs for the wrong object.
 - **Email checks:** when you match against an email field, incomplete addresses and likely typos like `gmial.com` are pointed out.
+- **Phone formats:** when you match against a phone field, each Canadian or US number is also looked up in other common formats. You can turn this off under the values.
 - **Find Missing:** paste the results from Salesforce to see which of your values weren't returned (⇧⌘M).
 - **Suggestions:** object and field names appear as you type, if you've imported them. Press Return or Tab to insert one, and use the arrow keys to choose another.
 - **Tidy Layout:** puts each part of a one-line query on its own line (⇧⌘L).
@@ -56,6 +57,8 @@ WHERE Name IN ('Mary Smith', 'Pat O\'Brien')
 2. Put `{variable}` in the template where the values should go, usually inside `IN ( )`. If it goes missing, **Insert {variable}** puts it back.
 3. Paste your values.
 4. Click **Copy Query** or press ⇧⌘C.
+
+A query that doesn't need pasted values can leave out `{variable}`, for example `WHERE CreatedDate = TODAY`.
 
 Values are treated as text and put in single quotes. If you've imported the object, number, date and true/false fields are left unquoted.
 
@@ -78,7 +81,7 @@ If you import more than one org, choose which one each query is for in the **Org
 
 Choose the object in the **From** menu to see its fields. Click a field to add it to the query or remove it. Right-click one to filter by it. Turn on **Only fields in this query** to list just the ones it uses. Run the export and import again when fields change in Salesforce.
 
-The app has these commands ready to copy, filled in with your orgs and objects: choose **Help › Terminal Commands** (⌘T). The ones for updating the code and building a zip for your other Macs are there too. Set the project folder at the top of that window once on each Mac.
+The app has these commands ready to copy, filled in with your orgs and objects: choose **Help › Terminal Commands** (⌘T). The ones for updating the code and building a zip for your other Macs are there too. Set the project folder at the top of that window once on each Mac. The app's version and build date are at the bottom, so you can check that your Macs match.
 
 ## Syncing saved queries
 

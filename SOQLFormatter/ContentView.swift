@@ -30,6 +30,7 @@ struct ContentView: View {
     @AppStorage("collapsedFolders") private var collapsedFolders = ""
 
     @AppStorage("showsFields") private var showsFields = true
+    @AppStorage("matchesPhoneFormats") private var matchesPhoneFormats = true
     @State private var isCreatingFromObject = false
     @State private var completion = EditorCompletion()
     @State private var isFindingMissing = false
@@ -265,7 +266,6 @@ struct ContentView: View {
                     Button("Insert \(QueryBuilder.placeholder)") {
                         template.wrappedValue = SOQLTemplate(template.wrappedValue).addingPlaceholder()
                     }
-                    .buttonStyle(.borderedProminent)
                     .controlSize(.small)
                     .help("Add the place where your values go")
                 }
@@ -325,6 +325,11 @@ struct ContentView: View {
                     }
                 }
                 .accessibilityLabel("Values")
+            if output.usesPhoneFormats {
+                Toggle("Match other phone formats", isOn: $matchesPhoneFormats)
+                    .controlSize(.small)
+                    .help("Also looks for each number written other ways, such as (416) 555-1234 and 416-555-1234")
+            }
             ForEach(output.valueProblems, id: \.message) { problem in
                 HStack(alignment: .firstTextBaseline) {
                     Label(problem.message, systemImage: "exclamationmark.triangle")
@@ -352,7 +357,7 @@ struct ContentView: View {
                     .controlSize(.small)
                     .keyboardShortcut("m", modifiers: [.command, .shift])
                     .help("See which values Salesforce didn't return (⇧⌘M)")
-                    .disabled(output.built == nil)
+                    .disabled(output.built?.values.isEmpty ?? true)
             }
             .frame(height: 20)
             SOQLEditor(text: .constant(output.built?.query ?? ""), label: "Result", isEditable: false)
@@ -431,23 +436,34 @@ struct ContentView: View {
         var built: BuiltQuery?
         var message: String?
         var valueProblems: [ValueProblem] = []
+        /// Whether the values are a list of phone numbers, so other formats can be added.
+        var usesPhoneFormats = false
     }
 
     private func makeOutput() -> Output {
         guard let selectedQuery else { return Output() }
+        let parsed = SOQLTemplate(selectedQuery.query)
+        let style = parsed.valueStyle(in: currentOrg)
+        let usesPhoneFormats = style == .phone && parsed.filter?.isList == true
         do {
-            let parsed = SOQLTemplate(selectedQuery.query)
-            let style = parsed.valueStyle(in: currentOrg)
-            let built = try QueryBuilder.build(template: selectedQuery.query, input: input, style: style)
+            let built = try QueryBuilder.build(
+                template: selectedQuery.query,
+                input: input,
+                style: style,
+                matchesPhoneFormats: usesPhoneFormats && matchesPhoneFormats
+            )
             let problems = ValueChecker.problems(in: built.values, for: parsed, org: currentOrg)
-            return Output(built: built, valueProblems: problems)
+            return Output(built: built, valueProblems: problems, usesPhoneFormats: usesPhoneFormats)
         } catch {
-            return Output(message: error.localizedDescription)
+            return Output(message: error.localizedDescription, usesPhoneFormats: usesPhoneFormats)
         }
     }
 
     private func summary(of built: BuiltQuery) -> String {
-        var parts = ["\(built.valueCount.formatted()) \(built.valueCount == 1 ? "value" : "values")"]
+        var parts: [String] = []
+        if built.valueCount > 0 {
+            parts.append("\(built.valueCount.formatted()) \(built.valueCount == 1 ? "value" : "values")")
+        }
         if built.duplicateCount > 0 {
             parts.append("\(built.duplicateCount.formatted()) \(built.duplicateCount == 1 ? "duplicate" : "duplicates") removed")
         }

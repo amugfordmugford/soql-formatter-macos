@@ -42,6 +42,8 @@ nonisolated enum ResultComparison {
         switch style {
         case .id:
             return SalesforceID.canonical(value) ?? value
+        case .phone:
+            return PhoneNumber.canonical(value) ?? value.lowercased()
         case .number:
             return Decimal(string: value).map { "\($0)" } ?? value
         case .dateTime:
