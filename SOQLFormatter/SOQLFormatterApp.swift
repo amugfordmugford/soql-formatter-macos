@@ -24,6 +24,17 @@ struct SOQLFormatterApp: App {
             ContentView(library: library, schema: schema)
         }
         .defaultSize(width: 1120, height: 640)
+        .commands {
+            CommandGroup(replacing: .help) {
+                TerminalCommandsButton()
+                    .keyboardShortcut("?")
+            }
+        }
+
+        Window("Terminal Commands", id: TerminalCommandsView.windowID) {
+            TerminalCommandsView(schema: schema)
+        }
+        .defaultSize(width: 600, height: 700)
 
         Settings {
             SyncSettingsView(library: library, schema: schema)

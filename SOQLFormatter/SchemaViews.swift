@@ -38,10 +38,11 @@ struct FieldsPanel: View {
                 ContentUnavailableView {
                     Label("No Field Names", systemImage: "list.bullet.rectangle")
                 } description: {
-                    Text("Export objects with scripts/export-fields.sh, then import the folder it creates.")
+                    Text("Export objects from the Salesforce CLI, then import the folder.")
                 } actions: {
                     Button("Import Folder…") { chooseSchemaFolder(for: schema) }
                         .disabled(schema.isImporting)
+                    TerminalCommandsButton()
                     if let message = schema.message {
                         Text(message)
                             .font(.callout)
@@ -173,6 +174,7 @@ struct FieldsPanel: View {
         } actions: {
             Button("Import Folder…") { chooseSchemaFolder(for: schema) }
                 .disabled(schema.isImporting)
+            TerminalCommandsButton()
         }
     }
 }
@@ -305,7 +307,7 @@ private struct OrgPicker: View {
     }
 }
 
-private func chooseSchemaFolder(for schema: SchemaLibrary) {
+func chooseSchemaFolder(for schema: SchemaLibrary) {
     let panel = NSOpenPanel()
     panel.canChooseFiles = false
     panel.canChooseDirectories = true

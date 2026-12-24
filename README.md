@@ -74,6 +74,8 @@ If you import more than one org, choose which one each query is for in the **Org
 
 Choose the object in the **From** menu to see its fields. Click a field to add it to the query or remove it. Right-click one to filter by it. Run the export and import again when fields change in Salesforce.
 
+The app has these commands ready to copy, filled in with your orgs and objects: choose **Help › Terminal Commands** (⌘?). The one that builds a zip for your other Macs is there too. They expect this repository to be in your home folder.
+
 ## Syncing saved queries
 
 1. Click **Set up sync…** at the bottom of the sidebar, or open Settings (⌘,).
